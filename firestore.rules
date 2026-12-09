@@ -1,0 +1,145 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened global primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidRecipientRole(role) {
+      return role is string &&
+        role.size() >= 1 &&
+        role.size() <= 60 &&
+        role in [
+          'Professor',
+          'HOD',
+          'College Administration',
+          'Club Coordinator',
+          'Classmate',
+          'Other'
+        ];
+    }
+
+    function isValidTone(tone) {
+      return tone is string &&
+        tone.size() >= 1 &&
+        tone.size() <= 30 &&
+        tone in [
+          'Formal',
+          'Polite',
+          'Professional',
+          'Friendly',
+          'Persuasive'
+        ];
+    }
+
+    // Validation blueprint synchronized verbatim with firebase-blueprint.json
+    function isValidDraft(data, draftId) {
+      return data.keys().hasAll([
+          'id',
+          'owner_id',
+          'recipient_role',
+          'purpose',
+          'tone',
+          'key_points',
+          'subject',
+          'body',
+          'updated_at'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'owner_id',
+          'recipient_role',
+          'purpose',
+          'tone',
+          'key_points',
+          'subject',
+          'body',
+          'updated_at'
+        ]) &&
+        isValidId(data.id) &&
+        data.id == draftId &&
+        isValidId(data.owner_id) &&
+        data.owner_id == request.auth.uid &&
+        isValidRecipientRole(data.recipient_role) &&
+        data.purpose is string &&
+        data.purpose.size() >= 1 &&
+        data.purpose.size() <= 1500 &&
+        isValidTone(data.tone) &&
+        data.key_points is string &&
+        data.key_points.size() <= 2000 &&
+        data.subject is string &&
+        data.subject.size() >= 1 &&
+        data.subject.size() <= 200 &&
+        data.body is string &&
+        data.body.size() >= 1 &&
+        data.body.size() <= 10000 &&
+        data.updated_at is timestamp &&
+        data.updated_at == request.time;
+    }
+
+    function isOwnerEditAction() {
+      return existing().owner_id == request.auth.uid &&
+        incoming().owner_id == existing().owner_id &&
+        incoming().id == existing().id &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'recipient_role',
+          'purpose',
+          'tone',
+          'key_points',
+          'subject',
+          'body',
+          'updated_at'
+        ]);
+    }
+
+    match /drafts/{draftId} {
+      // Single-document read enforces path variable hardening and strict ownership
+      allow get: if isSignedIn() &&
+        isValidId(draftId) &&
+        existing().owner_id == request.auth.uid;
+
+      // List queries strictly enforce ownership via resource.data (no client delegation)
+      allow list: if isSignedIn() &&
+        existing().owner_id == request.auth.uid;
+
+      // Create enforces verified user, valid ID, and complete blueprint validation
+      allow create: if isVerifiedUser() &&
+        isValidId(draftId) &&
+        isValidDraft(incoming(), draftId);
+
+      // Update begins with blueprint validation and action-based affectedKeys allowlist
+      allow update: if isVerifiedUser() &&
+        isValidId(draftId) &&
+        isValidDraft(incoming(), draftId) &&
+        isOwnerEditAction();
+
+      // Delete enforces verified user, valid ID, and strict ownership (no incoming() reference)
+      allow delete: if isVerifiedUser() &&
+        isValidId(draftId) &&
+        existing().owner_id == request.auth.uid;
+    }
+  }
+}

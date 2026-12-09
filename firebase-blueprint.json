@@ -1,0 +1,98 @@
+{
+  "entities": {
+    "EmailDraft": {
+      "title": "EmailDraft",
+      "description": "An editable university email draft owned by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique identifier matching the Firestore document ID."
+        },
+        "owner_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the user who owns this draft."
+        },
+        "recipient_role": {
+          "type": "string",
+          "maxLength": 60,
+          "enum": [
+            "Professor",
+            "HOD",
+            "College Administration",
+            "Club Coordinator",
+            "Classmate",
+            "Other"
+          ],
+          "description": "Target university recipient role."
+        },
+        "purpose": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500,
+          "description": "User-supplied reason for writing the email."
+        },
+        "tone": {
+          "type": "string",
+          "maxLength": 30,
+          "enum": [
+            "Formal",
+            "Polite",
+            "Professional",
+            "Friendly",
+            "Persuasive"
+          ],
+          "description": "Preferred communication tone."
+        },
+        "key_points": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 2000,
+          "description": "Optional additional details included in the email draft."
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Editable email subject line."
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 10000,
+          "description": "Editable email body content."
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-assigned timestamp of the most recent save."
+        }
+      },
+      "required": [
+        "id",
+        "owner_id",
+        "recipient_role",
+        "purpose",
+        "tone",
+        "key_points",
+        "subject",
+        "body",
+        "updated_at"
+      ]
+    }
+  },
+  "firestore": {
+    "/drafts/{draftId}": {
+      "schema": {
+        "$ref": "#/entities/EmailDraft"
+      },
+      "description": "Private collection of user-owned email drafts."
+    }
+  }
+}

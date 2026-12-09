@@ -3,16 +3,27 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { onAuthStateChanged, sendEmailVerification, signOut } from 'firebase/auth';
+import { Loader2, Mail } from 'lucide-react';
+import { auth } from './firebase';
 import {
   AppPage,
+  CLIENT_FIELD_LIMITS,
   ComposeInput,
   EmailDraft,
   ToastMessage,
   UserSession,
 } from './types/email';
 import { createInitialDemoDrafts } from './data/demoDrafts';
-import { generateDemoEmail } from './services/demoEmailGenerator';
+import {
+  ApiClientError,
+  createDraftApi,
+  deleteDraftApi,
+  generateEmailApi,
+  listDraftsApi,
+  updateDraftApi,
+} from './services/apiClient';
 import { AuthPage } from './pages/AuthPage';
 import { AppLayout } from './components/layout/AppLayout';
 import { ComposePage } from './pages/ComposePage';
@@ -29,15 +40,21 @@ const DEFAULT_COMPOSE_INPUT: ComposeInput = {
 };
 
 export default function App() {
+  const [authReady, setAuthReady] = useState(false);
   const [session, setSession] = useState<UserSession | null>(null);
   const [activePage, setActivePage] = useState<AppPage>('compose');
   const [composeInput, setComposeInput] = useState<ComposeInput>(DEFAULT_COMPOSE_INPUT);
-  const [drafts, setDrafts] = useState<EmailDraft[]>(() => createInitialDemoDrafts());
+  const [drafts, setDrafts] = useState<EmailDraft[]>([]);
+  const [isLoadingDrafts, setIsLoadingDrafts] = useState(false);
+  const [draftsLoadError, setDraftsLoadError] = useState<string | null>(null);
+  const [isSeedingDrafts, setIsSeedingDrafts] = useState(false);
+
   const [activeDraft, setActiveDraft] = useState<EmailDraft | null>(null);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [generationError, setGenerationError] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
   const [isRegenerating, setIsRegenerating] = useState(false);
-  const [variantCounter, setVariantCounter] = useState(0);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const dismissToast = useCallback((id: string) => {
@@ -50,62 +67,163 @@ export default function App() {
       setToasts((prev) => [...prev.slice(-2), { id, type, title, description }]);
       window.setTimeout(() => {
         dismissToast(id);
-      }, 3600);
+      }, 3800);
     },
     [dismissToast]
   );
 
-  const handleAuthenticate = (nextSession: UserSession) => {
-    setSession(nextSession);
-    setActivePage('compose');
-    pushToast(
-      'info',
-      nextSession.isDemoMode ? 'Entered Demo Mode' : `Welcome, ${nextSession.name}`,
-      'Frontend session active. All drafts stay in your browser session.'
-    );
+  const fetchDrafts = useCallback(async () => {
+    setIsLoadingDrafts(true);
+    setDraftsLoadError(null);
+    try {
+      const loaded = await listDraftsApi();
+      setDrafts(loaded);
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Unable to load saved drafts from Firestore.';
+      setDraftsLoadError(msg);
+    } finally {
+      setIsLoadingDrafts(false);
+    }
+  }, []);
+
+  // Subscribe to Firebase Auth state
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+      if (firebaseUser) {
+        const displayName =
+          firebaseUser.displayName?.trim() ||
+          firebaseUser.email?.split('@')[0] ||
+          'University Member';
+        setSession({
+          uid: firebaseUser.uid,
+          name: displayName,
+          email: firebaseUser.email ?? '',
+          emailVerified: firebaseUser.emailVerified,
+        });
+      } else {
+        setSession(null);
+        setDrafts([]);
+        setActiveDraft(null);
+        setActivePage('compose');
+        setHasUnsavedChanges(false);
+        setGenerationError(null);
+        setDraftsLoadError(null);
+      }
+      setAuthReady(true);
+    });
+
+    return unsubscribe;
+  }, []);
+
+  // Fetch user's drafts once authenticated
+  useEffect(() => {
+    if (!authReady || !session?.uid) return;
+    void fetchDrafts();
+  }, [authReady, session?.uid, fetchDrafts]);
+
+  const handleLogout = async () => {
+    try {
+      await signOut(auth);
+      pushToast('info', 'Signed out', 'You have been logged out securely.');
+    } catch {
+      pushToast('error', 'Logout failed', 'Unable to sign out right now. Please try again.');
+    }
   };
 
-  const handleLogout = () => {
-    setSession(null);
-    setActivePage('compose');
-    setActiveDraft(null);
-    setHasUnsavedChanges(false);
-    pushToast('info', 'Signed out', 'You have returned to the sign-in screen.');
+  const handleResendVerification = async () => {
+    if (!auth.currentUser) return;
+    try {
+      await sendEmailVerification(auth.currentUser);
+      pushToast(
+        'success',
+        'Verification email sent',
+        'Check your inbox and click the verification link.'
+      );
+    } catch {
+      pushToast(
+        'error',
+        'Could not resend email',
+        'Please wait a minute before requesting another verification email.'
+      );
+    }
+  };
+
+  const handleRefreshVerification = async () => {
+    if (!auth.currentUser) return;
+    try {
+      await auth.currentUser.reload();
+      await auth.currentUser.getIdToken(true);
+      const refreshed = auth.currentUser;
+      setSession((prev) =>
+        prev
+          ? {
+              ...prev,
+              emailVerified: refreshed.emailVerified,
+            }
+          : prev
+      );
+      if (refreshed.emailVerified) {
+        pushToast('success', 'Email verified', 'You can now save and manage drafts in Firestore.');
+      } else {
+        pushToast(
+          'info',
+          'Not verified yet',
+          'Open the verification link in your inbox, then click I’ve Verified again.'
+        );
+      }
+    } catch {
+      pushToast('error', 'Refresh failed', 'Could not check verification status right now.');
+    }
   };
 
   const handleGenerateEmail = async (input: ComposeInput) => {
     if (!input.purpose.trim()) {
-      pushToast('error', 'Purpose is required', 'Describe why you are writing before generating.');
+      setGenerationError('Please describe the purpose of your email before generating.');
       return;
     }
 
     setIsGenerating(true);
-    await new Promise((resolve) => window.setTimeout(resolve, 650));
+    setGenerationError(null);
 
-    const generated = generateDemoEmail(input, session?.name, 0);
-    const newDraft: EmailDraft = {
-      id: `draft-${Date.now()}`,
-      subject: generated.subject,
-      body: generated.body,
-      recipientRole: input.recipientRole,
-      tone: input.tone,
-      purpose: input.purpose.trim(),
-      keyPoints: input.keyPoints.trim(),
-      updatedAt: new Date().toISOString(),
-      isDemo: false,
-      isSaved: false,
-    };
+    try {
+      const generated = await generateEmailApi({
+        recipientRole: input.recipientRole,
+        purpose: input.purpose.trim(),
+        tone: input.tone,
+        keyPoints: input.keyPoints.trim(),
+      });
 
-    setVariantCounter(1);
-    setActiveDraft(newDraft);
-    setHasUnsavedChanges(true);
-    setIsGenerating(false);
-    setActivePage('editor');
-    pushToast(
-      'success',
-      'Demo draft ready',
-      'Review, personalize placeholders, and save or copy when ready.'
-    );
+      const newDraft: EmailDraft = {
+        id: `unsaved_${Date.now()}`,
+        subject: generated.subject,
+        body: generated.body,
+        recipientRole: input.recipientRole,
+        tone: input.tone,
+        purpose: input.purpose.trim(),
+        keyPoints: input.keyPoints.trim(),
+        updatedAt: new Date().toISOString(),
+        isSaved: false,
+      };
+
+      setActiveDraft(newDraft);
+      setHasUnsavedChanges(true);
+      setActivePage('editor');
+      pushToast(
+        'success',
+        'Email draft generated',
+        'Review, edit placeholders, and save or copy when ready.'
+      );
+    } catch (err) {
+      const message =
+        err instanceof ApiClientError
+          ? err.message
+          : 'Failed to generate email draft. Please try again.';
+      setGenerationError(message);
+      pushToast('error', 'Generation failed', message);
+    } finally {
+      setIsGenerating(false);
+    }
   };
 
   const handleUpdateDraftFields = (updates: { subject?: string; body?: string }) => {
@@ -119,83 +237,119 @@ export default function App() {
     setHasUnsavedChanges(true);
   };
 
-  const handleSaveDraft = (): { ok: boolean; message: string } => {
+  const handleSaveDraft = async (): Promise<{ ok: boolean; message: string }> => {
     if (!activeDraft) {
       return { ok: false, message: 'No active draft found to save.' };
     }
 
-    if (!activeDraft.subject.trim()) {
-      pushToast('error', 'Subject cannot be empty', 'Add a subject line before saving this draft.');
+    const subject = activeDraft.subject.trim();
+    const body = activeDraft.body.trim();
+
+    if (!subject) {
+      pushToast('error', 'Subject cannot be empty', 'Add a subject line before saving.');
       return { ok: false, message: 'Please enter a subject line before saving.' };
     }
 
-    if (!activeDraft.body.trim()) {
+    if (subject.length > CLIENT_FIELD_LIMITS.subjectMax) {
+      return {
+        ok: false,
+        message: `Subject must be at most ${CLIENT_FIELD_LIMITS.subjectMax} characters.`,
+      };
+    }
+
+    if (!body) {
       pushToast('error', 'Email body cannot be empty', 'Write your message before saving.');
       return { ok: false, message: 'Please enter an email body before saving.' };
     }
 
-    const savedDraft: EmailDraft = {
-      ...activeDraft,
-      subject: activeDraft.subject.trim(),
-      body: activeDraft.body,
-      updatedAt: new Date().toISOString(),
-      isSaved: true,
-    };
+    if (body.length > CLIENT_FIELD_LIMITS.bodyMax) {
+      return {
+        ok: false,
+        message: `Email body must be at most ${CLIENT_FIELD_LIMITS.bodyMax} characters.`,
+      };
+    }
 
-    setDrafts((prev) => {
-      const exists = prev.some((item) => item.id === savedDraft.id);
-      if (exists) {
-        return [savedDraft, ...prev.filter((item) => item.id !== savedDraft.id)];
-      }
-      return [savedDraft, ...prev];
-    });
+    setIsSaving(true);
+    try {
+      const payload = {
+        recipientRole: activeDraft.recipientRole,
+        purpose: activeDraft.purpose.trim() || subject,
+        tone: activeDraft.tone,
+        keyPoints: activeDraft.keyPoints.trim(),
+        subject,
+        body,
+      };
 
-    setActiveDraft(savedDraft);
-    setHasUnsavedChanges(false);
-    pushToast(
-      'success',
-      'Draft saved to session',
-      'You can reopen or edit it anytime from Saved Drafts.'
-    );
+      const saved = activeDraft.isSaved
+        ? await updateDraftApi(activeDraft.id, payload)
+        : await createDraftApi(payload);
 
-    return {
-      ok: true,
-      message: 'Draft saved in your current browser session.',
-    };
+      setDrafts((prev) => [saved, ...prev.filter((item) => item.id !== saved.id)]);
+      setActiveDraft(saved);
+      setHasUnsavedChanges(false);
+      pushToast(
+        'success',
+        activeDraft.isSaved ? 'Draft updated' : 'Draft saved',
+        'Stored securely in your Cloud Firestore drafts.'
+      );
+
+      return {
+        ok: true,
+        message: activeDraft.isSaved
+          ? 'Draft updated in Cloud Firestore.'
+          : 'Draft saved to Cloud Firestore.',
+      };
+    } catch (err) {
+      const message =
+        err instanceof ApiClientError
+          ? err.message
+          : 'Failed to save draft. Please try again.';
+      pushToast('error', 'Save failed', message);
+      return { ok: false, message };
+    } finally {
+      setIsSaving(false);
+    }
   };
 
-  const handleRegenerateDraft = async () => {
-    if (!activeDraft) return;
+  const handleRegenerateDraft = async (): Promise<{ ok: boolean; message: string }> => {
+    if (!activeDraft) {
+      return { ok: false, message: 'No active draft to regenerate.' };
+    }
 
     setIsRegenerating(true);
-    await new Promise((resolve) => window.setTimeout(resolve, 550));
-
-    const nextVariant = variantCounter + 1;
-    const generated = generateDemoEmail(
-      {
+    try {
+      const generated = await generateEmailApi({
         recipientRole: activeDraft.recipientRole,
-        tone: activeDraft.tone,
         purpose: activeDraft.purpose || activeDraft.subject,
+        tone: activeDraft.tone,
         keyPoints: activeDraft.keyPoints,
-      },
-      session?.name,
-      nextVariant
-    );
+      });
 
-    setVariantCounter(nextVariant);
-    setActiveDraft((prev) =>
-      prev
-        ? {
-            ...prev,
-            subject: generated.subject,
-            body: generated.body,
-            updatedAt: new Date().toISOString(),
-          }
-        : prev
-    );
-    setHasUnsavedChanges(true);
-    setIsRegenerating(false);
-    pushToast('info', 'Draft regenerated', 'Created an alternate phrasing using the demo generator.');
+      setActiveDraft((prev) =>
+        prev
+          ? {
+              ...prev,
+              subject: generated.subject,
+              body: generated.body,
+            }
+          : prev
+      );
+      setHasUnsavedChanges(true);
+      pushToast('info', 'Draft regenerated', 'Created a fresh variation using Gemini AI.');
+      return {
+        ok: true,
+        message: 'Generated a fresh draft variation. Click Save Draft to store your changes.',
+      };
+    } catch (err) {
+      const message =
+        err instanceof ApiClientError
+          ? err.message
+          : 'Unable to regenerate email right now. Please try again.';
+      pushToast('error', 'Regeneration failed', message);
+      return { ok: false, message };
+    } finally {
+      setIsRegenerating(false);
+    }
   };
 
   const handleOpenDraft = (draft: EmailDraft) => {
@@ -210,15 +364,53 @@ export default function App() {
     setActivePage('editor');
   };
 
-  const handleDeleteDraft = (id: string) => {
-    setDrafts((prev) => prev.filter((item) => item.id !== id));
-    setActiveDraft((current) => (current && current.id === id ? null : current));
-    pushToast('info', 'Draft deleted', 'Removed from Saved Drafts for this session.');
+  const handleDeleteDraft = async (id: string) => {
+    try {
+      await deleteDraftApi(id);
+      setDrafts((prev) => prev.filter((item) => item.id !== id));
+      setActiveDraft((current) => (current && current.id === id ? null : current));
+      pushToast('info', 'Draft deleted', 'Permanently removed from Cloud Firestore.');
+    } catch (err) {
+      const message =
+        err instanceof ApiClientError
+          ? err.message
+          : 'Unable to delete draft. Please try again.';
+      pushToast('error', 'Delete failed', message);
+    }
   };
 
-  const handleRestoreDemoDrafts = () => {
-    setDrafts(createInitialDemoDrafts());
-    pushToast('success', 'Demo drafts restored', 'Loaded the sample university email drafts.');
+  const handleSeedSampleDrafts = async () => {
+    if (isSeedingDrafts) return;
+    setIsSeedingDrafts(true);
+    try {
+      const samples = createInitialDemoDrafts().slice(0, 3);
+      const created: EmailDraft[] = [];
+      for (const sample of samples) {
+        const saved = await createDraftApi({
+          recipientRole: sample.recipientRole,
+          purpose: sample.purpose,
+          tone: sample.tone,
+          keyPoints: sample.keyPoints,
+          subject: sample.subject,
+          body: sample.body,
+        });
+        created.push(saved);
+      }
+      setDrafts((prev) => [...created, ...prev]);
+      pushToast(
+        'success',
+        'Sample drafts added',
+        `Saved ${created.length} starter campus drafts to your Firestore account.`
+      );
+    } catch (err) {
+      const message =
+        err instanceof ApiClientError
+          ? err.message
+          : 'Unable to save sample drafts right now.';
+      pushToast('error', 'Could not add samples', message);
+    } finally {
+      setIsSeedingDrafts(false);
+    }
   };
 
   const handleCopyDraftFromList = async (draft: EmailDraft) => {
@@ -242,10 +434,29 @@ export default function App() {
     }
   };
 
+  if (!authReady) {
+    return (
+      <div className="min-h-screen bg-[#F8FAFC] flex flex-col items-center justify-center p-6">
+        <div className="flex items-center gap-3 text-slate-900">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#0F172A] text-white">
+            <Mail className="h-4.5 w-4.5" />
+          </div>
+          <span className="font-display text-base font-semibold tracking-tight">
+            Smart Email Writing Assistant
+          </span>
+        </div>
+        <div className="mt-5 flex items-center gap-2 text-sm text-slate-500">
+          <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
+          <span>Restoring your session...</span>
+        </div>
+      </div>
+    );
+  }
+
   if (!session) {
     return (
       <>
-        <AuthPage onAuthenticate={handleAuthenticate} />
+        <AuthPage />
         <ToastStack toasts={toasts} onDismiss={dismissToast} />
       </>
     );
@@ -259,6 +470,8 @@ export default function App() {
         draftCount={drafts.length}
         session={session}
         onLogout={handleLogout}
+        onResendVerification={handleResendVerification}
+        onRefreshVerification={handleRefreshVerification}
       >
         {activePage === 'compose' && (
           <ComposePage
@@ -266,6 +479,8 @@ export default function App() {
             onChange={setComposeInput}
             onGenerate={handleGenerateEmail}
             isGenerating={isGenerating}
+            generationError={generationError}
+            onClearError={() => setGenerationError(null)}
             onOpenTips={() => setActivePage('tips')}
           />
         )}
@@ -283,6 +498,7 @@ export default function App() {
             onCopyError={() =>
               pushToast('error', 'Copy failed', 'Please copy the text manually from the editor.')
             }
+            isSaving={isSaving}
             isRegenerating={isRegenerating}
             hasUnsavedChanges={hasUnsavedChanges}
           />
@@ -291,10 +507,14 @@ export default function App() {
         {activePage === 'drafts' && (
           <SavedDraftsPage
             drafts={drafts}
+            isLoading={isLoadingDrafts}
+            loadError={draftsLoadError}
+            isSeeding={isSeedingDrafts}
+            onRefresh={() => void fetchDrafts()}
             onOpenDraft={handleOpenDraft}
             onDeleteDraft={handleDeleteDraft}
             onComposeNew={() => setActivePage('compose')}
-            onRestoreDemoDrafts={handleRestoreDemoDrafts}
+            onSeedSampleDrafts={handleSeedSampleDrafts}
             onCopyDraft={handleCopyDraftFromList}
           />
         )}

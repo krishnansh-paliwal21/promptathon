@@ -10,16 +10,17 @@ import {
   ShieldAlert,
   Loader2,
 } from 'lucide-react';
-import { EmailDraft } from '../types/email';
+import { CLIENT_FIELD_LIMITS, EmailDraft } from '../types/email';
 
 interface DraftEditorPageProps {
   draft: EmailDraft | null;
   onUpdateDraftFields: (updates: { subject?: string; body?: string }) => void;
-  onSaveDraft: () => { ok: boolean; message: string };
-  onRegenerate: () => Promise<void>;
+  onSaveDraft: () => Promise<{ ok: boolean; message: string }>;
+  onRegenerate: () => Promise<{ ok: boolean; message: string }>;
   onBackToCompose: () => void;
   onCopySuccess: () => void;
   onCopyError: () => void;
+  isSaving: boolean;
   isRegenerating: boolean;
   hasUnsavedChanges: boolean;
 }
@@ -43,6 +44,7 @@ export function DraftEditorPage({
   onBackToCompose,
   onCopySuccess,
   onCopyError,
+  isSaving,
   isRegenerating,
   hasUnsavedChanges,
 }: DraftEditorPageProps) {
@@ -73,6 +75,8 @@ export function DraftEditorPage({
       </div>
     );
   }
+
+  const busy = isSaving || isRegenerating;
 
   const handleCopy = async () => {
     const fullEmail = `Subject: ${draft.subject.trim()}\n\n${draft.body.trim()}`;
@@ -105,8 +109,9 @@ export function DraftEditorPage({
     }
   };
 
-  const handleSave = () => {
-    const result = onSaveDraft();
+  const handleSave = async () => {
+    setInlineFeedback(null);
+    const result = await onSaveDraft();
     setInlineFeedback({
       type: result.ok ? 'success' : 'error',
       text: result.message,
@@ -115,10 +120,10 @@ export function DraftEditorPage({
 
   const handleRegenerateClick = async () => {
     setInlineFeedback(null);
-    await onRegenerate();
+    const result = await onRegenerate();
     setInlineFeedback({
-      type: 'success',
-      text: 'Generated a fresh demo variation. Review your edits and save if you would like to keep it.',
+      type: result.ok ? 'success' : 'error',
+      text: result.message,
     });
   };
 
@@ -141,7 +146,7 @@ export function DraftEditorPage({
           <button
             type="button"
             onClick={handleRegenerateClick}
-            disabled={isRegenerating}
+            disabled={busy}
             className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
           >
             {isRegenerating ? (
@@ -155,7 +160,7 @@ export function DraftEditorPage({
           <button
             type="button"
             onClick={handleCopy}
-            disabled={isRegenerating}
+            disabled={busy}
             className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
           >
             {copied ? (
@@ -169,11 +174,17 @@ export function DraftEditorPage({
           <button
             type="button"
             onClick={handleSave}
-            disabled={isRegenerating}
+            disabled={busy}
             className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 transition-colors whitespace-nowrap shrink-0 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
           >
-            <Save className="h-4 w-4" />
-            <span>{draft.isSaved ? 'Update Draft' : 'Save Draft'}</span>
+            {isSaving ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Save className="h-4 w-4" />
+            )}
+            <span>
+              {isSaving ? 'Saving...' : draft.isSaved ? 'Update Draft' : 'Save Draft'}
+            </span>
           </button>
         </div>
       </div>
@@ -211,7 +222,7 @@ export function DraftEditorPage({
               <span aria-hidden="true" className="text-slate-300">
                 ·
               </span>
-              <span>{draft.isDemo ? 'Demo Sample Draft' : 'Frontend Demo Draft'}</span>
+              <span>Gemini AI Draft</span>
             </div>
 
             <div className="font-mono text-xs text-slate-500 tabular-nums">
@@ -226,13 +237,19 @@ export function DraftEditorPage({
           <div className="space-y-5">
             {/* Subject Field */}
             <div>
-              <label htmlFor="draft-subject" className="block text-sm font-medium text-slate-800">
-                Subject Line
-              </label>
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="draft-subject" className="block text-sm font-medium text-slate-800">
+                  Subject Line
+                </label>
+                <span className="font-mono text-xs text-slate-400 tabular-nums">
+                  {draft.subject.length} / {CLIENT_FIELD_LIMITS.subjectMax}
+                </span>
+              </div>
               <input
                 id="draft-subject"
                 type="text"
-                disabled={isRegenerating}
+                maxLength={CLIENT_FIELD_LIMITS.subjectMax}
+                disabled={busy}
                 value={draft.subject}
                 onChange={(e) => {
                   setInlineFeedback(null);
@@ -256,7 +273,8 @@ export function DraftEditorPage({
               <textarea
                 id="draft-body"
                 rows={15}
-                disabled={isRegenerating}
+                maxLength={CLIENT_FIELD_LIMITS.bodyMax}
+                disabled={busy}
                 value={draft.body}
                 onChange={(e) => {
                   setInlineFeedback(null);
@@ -272,7 +290,8 @@ export function DraftEditorPage({
           <div className="mt-6 pt-4 border-t border-slate-100 flex items-start gap-2.5 text-xs text-slate-500">
             <ShieldAlert className="h-4 w-4 text-slate-400 shrink-0 mt-0.5" />
             <p className="leading-relaxed">
-              Replace any bracketed placeholders such as <code className="font-mono text-slate-700">[Last Name]</code> or{' '}
+              Replace any bracketed placeholders such as{' '}
+              <code className="font-mono text-slate-700">[Last Name]</code> or{' '}
               <code className="font-mono text-slate-700">[Course Code]</code> before copying into
               your university mail client. This assistant never sends emails automatically.
             </p>
@@ -314,11 +333,11 @@ export function DraftEditorPage({
           </div>
 
           <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-5 text-xs text-slate-600 leading-relaxed">
-            <p className="font-semibold text-slate-800">Session storage notice</p>
+            <p className="font-semibold text-slate-800">Private Firestore storage</p>
             <p className="mt-1">
               Clicking <strong className="font-medium text-slate-800">Save Draft</strong> stores
-              your changes in this browser session&apos;s Saved Drafts list. Permanent cloud storage
-              will be connected in a later phase.
+              your draft privately under your account in Cloud Firestore so you can access it across
+              sessions.
             </p>
           </div>
         </aside>

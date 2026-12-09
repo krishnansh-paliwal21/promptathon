@@ -32,7 +32,6 @@ Aarav Sharma
 Student ID: 2024CS048
 Department of Computer Science`,
       updatedAt: new Date(now - 2 * hour).toISOString(),
-      isDemo: true,
       isSaved: true,
     },
     {
@@ -60,7 +59,6 @@ Best regards,
 Aarav Sharma
 Events Lead, Campus Design Society`,
       updatedAt: new Date(now - 1 * day).toISOString(),
-      isDemo: true,
       isSaved: true,
     },
     {
@@ -89,7 +87,6 @@ Aarav Sharma
 Student Coordinator, ACM Student Chapter
 Department of Computer Science`,
       updatedAt: new Date(now - 3 * day).toISOString(),
-      isDemo: true,
       isSaved: true,
     },
     {
@@ -117,7 +114,6 @@ Kind regards,
 Aarav Sharma
 Student ID: 2024CS048`,
       updatedAt: new Date(now - 5 * day).toISOString(),
-      isDemo: true,
       isSaved: true,
     },
   ];

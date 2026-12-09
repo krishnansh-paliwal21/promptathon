@@ -8,6 +8,7 @@ import {
   Info,
 } from 'lucide-react';
 import {
+  CLIENT_FIELD_LIMITS,
   ComposeInput,
   ComposePreset,
   EMAIL_TONES,
@@ -22,6 +23,8 @@ interface ComposePageProps {
   onChange: (next: ComposeInput) => void;
   onGenerate: (input: ComposeInput) => Promise<void>;
   isGenerating: boolean;
+  generationError: string | null;
+  onClearError: () => void;
   onOpenTips: () => void;
 }
 
@@ -30,6 +33,8 @@ export function ComposePage({
   onChange,
   onGenerate,
   isGenerating,
+  generationError,
+  onClearError,
   onOpenTips,
 }: ComposePageProps) {
   const [purposeError, setPurposeError] = useState<string | null>(null);
@@ -37,10 +42,19 @@ export function ComposePage({
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    onClearError();
 
     if (!formData.purpose.trim()) {
       setPurposeError(
         'Please describe the purpose of your email before generating a draft.'
+      );
+      purposeInputRef.current?.focus();
+      return;
+    }
+
+    if (formData.purpose.trim().length > CLIENT_FIELD_LIMITS.purposeMax) {
+      setPurposeError(
+        `Purpose must be at most ${CLIENT_FIELD_LIMITS.purposeMax} characters.`
       );
       purposeInputRef.current?.focus();
       return;
@@ -52,6 +66,7 @@ export function ComposePage({
 
   const handleApplyPreset = (preset: ComposePreset) => {
     setPurposeError(null);
+    onClearError();
     onChange({
       recipientRole: preset.recipientRole,
       tone: preset.tone,
@@ -62,6 +77,7 @@ export function ComposePage({
 
   const handleReset = () => {
     setPurposeError(null);
+    onClearError();
     onChange({
       recipientRole: 'Professor',
       tone: 'Polite',
@@ -82,9 +98,20 @@ export function ComposePage({
         </h2>
         <p className="mt-2 text-sm sm:text-base text-slate-600 leading-relaxed">
           Choose who you are writing to, explain your purpose, and pick the right tone. We will
-          prepare a structured draft you can edit, copy, and save—never sent automatically.
+          generate a tailored draft with Gemini AI that you can edit, copy, and save—never sent
+          automatically.
         </p>
       </div>
+
+      {generationError && (
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-900"
+        >
+          <AlertCircle className="h-4.5 w-4.5 text-red-600 shrink-0 mt-0.5" />
+          <span>{generationError}</span>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Primary Compose Form Card */}
@@ -95,7 +122,7 @@ export function ComposePage({
                 Email Details
               </h3>
               <p className="mt-0.5 text-xs text-slate-500">
-                Powered by a frontend demo generator · Not yet connected to Gemini
+                Server-side Gemini AI drafting · Never invents personal facts or auto-sends
               </p>
             </div>
             {hasContent && (
@@ -179,7 +206,7 @@ export function ComposePage({
                   Purpose <span className="text-red-600">*</span>
                 </label>
                 <span className="font-mono text-xs text-slate-400 tabular-nums">
-                  {formData.purpose.trim().length} chars
+                  {formData.purpose.length} / {CLIENT_FIELD_LIMITS.purposeMax}
                 </span>
               </div>
               <textarea
@@ -187,6 +214,7 @@ export function ComposePage({
                 id="email-purpose"
                 rows={4}
                 required
+                maxLength={CLIENT_FIELD_LIMITS.purposeMax}
                 disabled={isGenerating}
                 value={formData.purpose}
                 onChange={(e) => {
@@ -230,11 +258,14 @@ export function ComposePage({
                   Key Points{' '}
                   <span className="font-normal text-slate-400">(optional)</span>
                 </label>
-                <span className="text-xs text-slate-400">One detail per line</span>
+                <span className="font-mono text-xs text-slate-400 tabular-nums">
+                  {formData.keyPoints.length} / {CLIENT_FIELD_LIMITS.keyPointsMax}
+                </span>
               </div>
               <textarea
                 id="email-key-points"
                 rows={4}
+                maxLength={CLIENT_FIELD_LIMITS.keyPointsMax}
                 disabled={isGenerating}
                 value={formData.keyPoints}
                 onChange={(e) => onChange({ ...formData, keyPoints: e.target.value })}
@@ -258,7 +289,7 @@ export function ComposePage({
                 {isGenerating ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    <span>Generating Demo Draft...</span>
+                    <span>Generating Email...</span>
                   </>
                 ) : (
                   <>
@@ -278,7 +309,7 @@ export function ComposePage({
               Quick-start campus examples
             </h3>
             <p className="mt-1 text-xs text-slate-500 leading-relaxed">
-              Select a common university scenario to prefill the form and test the demo generator.
+              Select a common university scenario to prefill the compose form.
             </p>
 
             <div className="mt-4 divide-y divide-slate-100">

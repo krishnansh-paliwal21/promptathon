@@ -1,5 +1,13 @@
 import React, { useState } from 'react';
 import {
+  createUserWithEmailAndPassword,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  updateProfile,
+} from 'firebase/auth';
+import {
   Mail,
   Eye,
   EyeOff,
@@ -8,14 +16,11 @@ import {
   ArrowRight,
   ArrowLeft,
   ShieldCheck,
+  Loader2,
 } from 'lucide-react';
-import { UserSession } from '../types/email';
+import { auth, googleProvider } from '../firebase';
 
 type AuthScreen = 'login' | 'signup' | 'forgot';
-
-interface AuthPageProps {
-  onAuthenticate: (session: UserSession) => void;
-}
 
 interface FieldErrors {
   fullName?: string;
@@ -26,41 +31,78 @@ interface FieldErrors {
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export function AuthPage({ onAuthenticate }: AuthPageProps) {
+function mapFirebaseAuthError(error: unknown): string {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code)
+      : '';
+
+  switch (code) {
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
+      return 'Incorrect email or password. Please check your credentials and try again.';
+    case 'auth/email-already-in-use':
+      return 'An account with this email already exists. Try signing in instead.';
+    case 'auth/weak-password':
+      return 'Please choose a stronger password (at least 8 characters).';
+    case 'auth/invalid-email':
+      return 'Please enter a valid email address.';
+    case 'auth/operation-not-allowed':
+      return 'Email/Password sign-in is not enabled yet in Firebase Console. Enable it under Authentication > Sign-in method, or use Continue with Google below.';
+    case 'auth/popup-closed-by-user':
+      return 'Google sign-in popup was closed before completing sign-in.';
+    case 'auth/popup-blocked':
+      return 'Your browser blocked the sign-in popup. Please allow popups for this site and try again.';
+    case 'auth/too-many-requests':
+      return 'Too many attempts. Please wait a few minutes before trying again.';
+    default:
+      return 'Authentication failed. Please try again.';
+  }
+}
+
+export function AuthPage() {
   const [screen, setScreen] = useState<AuthScreen>('login');
   const [fullName, setFullName] = useState('');
-  const [department, setDepartment] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [resetSubmitted, setResetSubmitted] = useState(false);
 
   const switchScreen = (next: AuthScreen) => {
     setScreen(next);
     setErrors({});
+    setAuthError(null);
     setResetSubmitted(false);
     setShowPassword(false);
     setShowConfirmPassword(false);
   };
 
-  const handleDemoAccess = () => {
-    onAuthenticate({
-      name: 'Aarav Sharma',
-      email: 'aarav.sharma@university.edu',
-      department: 'Computer Science · Student Demo',
-      isDemoMode: true,
-    });
+  const handleGoogleSignIn = async () => {
+    setAuthError(null);
+    setIsGoogleLoading(true);
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (err) {
+      setAuthError(mapFirebaseAuthError(err));
+    } finally {
+      setIsGoogleLoading(false);
+    }
   };
 
-  const handleLoginSubmit = (event: React.FormEvent) => {
+  const handleLoginSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    setAuthError(null);
     const nextErrors: FieldErrors = {};
 
     if (!email.trim()) {
-      nextErrors.email = 'Please enter your university or personal email address.';
+      nextErrors.email = 'Please enter your email address.';
     } else if (!EMAIL_PATTERN.test(email.trim())) {
       nextErrors.email = 'Please enter a valid email address (for example, name@university.edu).';
     }
@@ -76,22 +118,19 @@ export function AuthPage({ onAuthenticate }: AuthPageProps) {
       return;
     }
 
-    const nameFromEmail = email
-      .trim()
-      .split('@')[0]
-      .replace(/[._-]+/g, ' ')
-      .replace(/\b\w/g, (char) => char.toUpperCase());
-
-    onAuthenticate({
-      name: nameFromEmail || 'University Student',
-      email: email.trim(),
-      department: 'Frontend Preview Session',
-      isDemoMode: false,
-    });
+    setIsSubmitting(true);
+    try {
+      await signInWithEmailAndPassword(auth, email.trim(), password);
+    } catch (err) {
+      setAuthError(mapFirebaseAuthError(err));
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const handleSignupSubmit = (event: React.FormEvent) => {
+  const handleSignupSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    setAuthError(null);
     const nextErrors: FieldErrors = {};
 
     if (!fullName.trim()) {
@@ -119,16 +158,27 @@ export function AuthPage({ onAuthenticate }: AuthPageProps) {
       return;
     }
 
-    onAuthenticate({
-      name: fullName.trim(),
-      email: email.trim(),
-      department: department.trim() || 'University Member · Frontend Preview',
-      isDemoMode: false,
-    });
+    setIsSubmitting(true);
+    try {
+      const credential = await createUserWithEmailAndPassword(auth, email.trim(), password);
+      if (fullName.trim()) {
+        await updateProfile(credential.user, { displayName: fullName.trim() });
+      }
+      try {
+        await sendEmailVerification(credential.user);
+      } catch {
+        // User can resend verification email from inside the workspace banner
+      }
+    } catch (err) {
+      setAuthError(mapFirebaseAuthError(err));
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const handleForgotSubmit = (event: React.FormEvent) => {
+  const handleForgotSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    setAuthError(null);
     const nextErrors: FieldErrors = {};
 
     if (!email.trim()) {
@@ -142,9 +192,19 @@ export function AuthPage({ onAuthenticate }: AuthPageProps) {
       return;
     }
 
-    setErrors({});
-    setResetSubmitted(true);
+    setIsSubmitting(true);
+    try {
+      await sendPasswordResetEmail(auth, email.trim());
+      setErrors({});
+      setResetSubmitted(true);
+    } catch (err) {
+      setAuthError(mapFirebaseAuthError(err));
+    } finally {
+      setIsSubmitting(false);
+    }
   };
+
+  const busy = isSubmitting || isGoogleLoading;
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] lg:grid lg:grid-cols-12">
@@ -166,24 +226,25 @@ export function AuthPage({ onAuthenticate }: AuthPageProps) {
               Clear, respectful campus emails without the guesswork.
             </h1>
             <p className="mt-4 text-base text-slate-300 leading-relaxed">
-              Draft well-structured messages for professors, department heads, college offices, and
-              student club coordinators—then edit, copy, and organize them in one focused workspace.
+              Generate tailored drafts with Gemini AI for professors, department heads, college
+              offices, and club coordinators—then edit, copy, and store your drafts securely in
+              Firestore.
             </p>
           </div>
 
           <div className="mt-12 space-y-6 border-t border-slate-800 pt-10 max-w-md">
             <div>
-              <h2 className="text-sm font-semibold text-white">Tailored for academic roles</h2>
+              <h2 className="text-sm font-semibold text-white">Private cloud draft library</h2>
               <p className="mt-1 text-sm text-slate-400 leading-relaxed">
-                Choose the recipient role and tone to get an appropriate salutation, structure, and
-                closing right away.
+                Every draft is tied strictly to your Firebase account and protected by server token
+                verification and Firestore security rules.
               </p>
             </div>
             <div>
               <h2 className="text-sm font-semibold text-white">Drafts only — never auto-sent</h2>
               <p className="mt-1 text-sm text-slate-400 leading-relaxed">
-                Every message opens in the Draft Editor so you always review, personalize, and copy
-                before sending from your email client.
+                Every generated message opens in the Draft Editor so you always review,
+                personalize, and copy before sending from your email client.
               </p>
             </div>
           </div>
@@ -191,7 +252,7 @@ export function AuthPage({ onAuthenticate }: AuthPageProps) {
 
         <div className="flex items-center gap-2.5 text-xs text-slate-400 border-t border-slate-800 pt-6">
           <ShieldCheck className="h-4 w-4 text-blue-400 shrink-0" />
-          <span>Frontend UI Preview · No real account or external database connected yet</span>
+          <span>Protected by Firebase Authentication &amp; server-side Gemini AI</span>
         </div>
       </aside>
 
@@ -209,12 +270,15 @@ export function AuthPage({ onAuthenticate }: AuthPageProps) {
           </div>
 
           <div className="rounded-xl bg-white border border-slate-200 p-6 sm:p-8 shadow-sm shadow-slate-900/[0.03]">
-            {/* UI-Only Disclosure */}
-            <div className="mb-6 rounded-lg bg-slate-50 border border-slate-200/80 px-3.5 py-2.5 text-xs text-slate-600 leading-relaxed">
-              <strong className="font-semibold text-slate-800">Frontend preview only:</strong>{' '}
-              Authentication is UI-only and does not connect to a real account server yet. Use Demo
-              Mode below for instant access.
-            </div>
+            {authError && (
+              <div
+                role="alert"
+                className="mb-5 flex items-start gap-2.5 rounded-lg bg-red-50 border border-red-200 px-3.5 py-3 text-xs text-red-800 leading-relaxed"
+              >
+                <AlertCircle className="h-4 w-4 text-red-600 shrink-0 mt-0.5" />
+                <span>{authError}</span>
+              </div>
+            )}
 
             {screen === 'login' && (
               <>
@@ -223,11 +287,51 @@ export function AuthPage({ onAuthenticate }: AuthPageProps) {
                     Sign in to your workspace
                   </h2>
                   <p className="mt-1.5 text-sm text-slate-600">
-                    Access your email drafting tools and session drafts.
+                    Access AI email drafting and your saved Firestore drafts.
                   </p>
                 </div>
 
-                <form onSubmit={handleLoginSubmit} noValidate className="mt-6 space-y-4">
+                {/* Primary Google Sign-In */}
+                <div className="mt-6">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={handleGoogleSignIn}
+                    className="w-full flex items-center justify-center gap-2.5 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-50 transition-colors disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+                  >
+                    {isGoogleLoading ? (
+                      <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
+                    ) : (
+                      <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
+                        <path
+                          fill="#4285F4"
+                          d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.45c-.29 1.5-1.14 2.77-2.4 3.62v3h3.88c2.27-2.09 3.56-5.17 3.56-8.86z"
+                        />
+                        <path
+                          fill="#34A853"
+                          d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.88-3c-1.07.72-2.45 1.15-4.05 1.15-3.12 0-5.77-2.11-6.72-4.96H1.28v3.1A12 12 0 0 0 12 24z"
+                        />
+                        <path
+                          fill="#FBBC05"
+                          d="M5.28 14.28A7.18 7.18 0 0 1 4.9 12c0-.79.14-1.56.38-2.28v-3.1H1.28A12 12 0 0 0 0 12c0 1.94.46 3.77 1.28 5.38l4-3.1z"
+                        />
+                        <path
+                          fill="#EA4335"
+                          d="M12 4.76c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.28 6.62l4 3.1c.95-2.85 3.6-4.96 6.72-4.96z"
+                        />
+                      </svg>
+                    )}
+                    <span>{isGoogleLoading ? 'Signing in...' : 'Continue with Google'}</span>
+                  </button>
+                </div>
+
+                <div className="my-5 flex items-center gap-3">
+                  <div className="h-px flex-1 bg-slate-200" />
+                  <span className="text-xs text-slate-500">or sign in with email</span>
+                  <div className="h-px flex-1 bg-slate-200" />
+                </div>
+
+                <form onSubmit={handleLoginSubmit} noValidate className="space-y-4">
                   <div>
                     <label htmlFor="login-email" className="block text-sm font-medium text-slate-700">
                       Email address
@@ -236,6 +340,7 @@ export function AuthPage({ onAuthenticate }: AuthPageProps) {
                       id="login-email"
                       type="email"
                       autoComplete="email"
+                      disabled={busy}
                       value={email}
                       onChange={(e) => {
                         setEmail(e.target.value);
@@ -243,7 +348,7 @@ export function AuthPage({ onAuthenticate }: AuthPageProps) {
                       }}
                       placeholder="you@university.edu"
                       aria-invalid={Boolean(errors.email)}
-                      className={`mt-1.5 block w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-600/20 ${
+                      className={`mt-1.5 block w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-600/20 disabled:bg-slate-50 ${
                         errors.email
                           ? 'border-red-400 focus:border-red-500'
                           : 'border-slate-300 focus:border-blue-600'
@@ -278,6 +383,7 @@ export function AuthPage({ onAuthenticate }: AuthPageProps) {
                         id="login-password"
                         type={showPassword ? 'text' : 'password'}
                         autoComplete="current-password"
+                        disabled={busy}
                         value={password}
                         onChange={(e) => {
                           setPassword(e.target.value);
@@ -286,7 +392,7 @@ export function AuthPage({ onAuthenticate }: AuthPageProps) {
                         }}
                         placeholder="Enter your password"
                         aria-invalid={Boolean(errors.password)}
-                        className={`block w-full rounded-lg border bg-white px-3.5 py-2.5 pr-11 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-600/20 ${
+                        className={`block w-full rounded-lg border bg-white px-3.5 py-2.5 pr-11 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-600/20 disabled:bg-slate-50 ${
                           errors.password
                             ? 'border-red-400 focus:border-red-500'
                             : 'border-slate-300 focus:border-blue-600'
@@ -311,27 +417,22 @@ export function AuthPage({ onAuthenticate }: AuthPageProps) {
 
                   <button
                     type="submit"
-                    className="w-full flex items-center justify-center gap-2 rounded-lg bg-[#0F172A] px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+                    disabled={busy}
+                    className="w-full flex items-center justify-center gap-2 rounded-lg bg-[#0F172A] px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 transition-colors disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
                   >
-                    <span>Sign In (UI Preview)</span>
-                    <ArrowRight className="h-4 w-4" />
+                    {isSubmitting ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <span>Signing In...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Sign In</span>
+                        <ArrowRight className="h-4 w-4" />
+                      </>
+                    )}
                   </button>
                 </form>
-
-                <div className="my-5 flex items-center gap-3">
-                  <div className="h-px flex-1 bg-slate-200" />
-                  <span className="text-xs text-slate-500">or preview immediately</span>
-                  <div className="h-px flex-1 bg-slate-200" />
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleDemoAccess}
-                  className="w-full flex items-center justify-center gap-2 rounded-lg border border-blue-200 bg-blue-50/70 px-4 py-2.5 text-sm font-medium text-blue-700 hover:bg-blue-100/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
-                >
-                  <span>Continue in Demo Mode</span>
-                  <ArrowRight className="h-4 w-4" />
-                </button>
 
                 <p className="mt-6 text-center text-sm text-slate-600">
                   New to Smart Email Writing Assistant?{' '}
@@ -353,11 +454,50 @@ export function AuthPage({ onAuthenticate }: AuthPageProps) {
                     Create your account
                   </h2>
                   <p className="mt-1.5 text-sm text-slate-600">
-                    Preview the student &amp; club coordinator email workspace.
+                    Save and manage your campus email drafts securely across sessions.
                   </p>
                 </div>
 
-                <form onSubmit={handleSignupSubmit} noValidate className="mt-6 space-y-4">
+                <div className="mt-6">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={handleGoogleSignIn}
+                    className="w-full flex items-center justify-center gap-2.5 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-50 transition-colors disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+                  >
+                    {isGoogleLoading ? (
+                      <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
+                    ) : (
+                      <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
+                        <path
+                          fill="#4285F4"
+                          d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.45c-.29 1.5-1.14 2.77-2.4 3.62v3h3.88c2.27-2.09 3.56-5.17 3.56-8.86z"
+                        />
+                        <path
+                          fill="#34A853"
+                          d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.88-3c-1.07.72-2.45 1.15-4.05 1.15-3.12 0-5.77-2.11-6.72-4.96H1.28v3.1A12 12 0 0 0 12 24z"
+                        />
+                        <path
+                          fill="#FBBC05"
+                          d="M5.28 14.28A7.18 7.18 0 0 1 4.9 12c0-.79.14-1.56.38-2.28v-3.1H1.28A12 12 0 0 0 0 12c0 1.94.46 3.77 1.28 5.38l4-3.1z"
+                        />
+                        <path
+                          fill="#EA4335"
+                          d="M12 4.76c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.28 6.62l4 3.1c.95-2.85 3.6-4.96 6.72-4.96z"
+                        />
+                      </svg>
+                    )}
+                    <span>{isGoogleLoading ? 'Signing up...' : 'Continue with Google'}</span>
+                  </button>
+                </div>
+
+                <div className="my-5 flex items-center gap-3">
+                  <div className="h-px flex-1 bg-slate-200" />
+                  <span className="text-xs text-slate-500">or register with email</span>
+                  <div className="h-px flex-1 bg-slate-200" />
+                </div>
+
+                <form onSubmit={handleSignupSubmit} noValidate className="space-y-4">
                   <div>
                     <label
                       htmlFor="signup-name"
@@ -369,6 +509,7 @@ export function AuthPage({ onAuthenticate }: AuthPageProps) {
                       id="signup-name"
                       type="text"
                       autoComplete="name"
+                      disabled={busy}
                       value={fullName}
                       onChange={(e) => {
                         setFullName(e.target.value);
@@ -377,7 +518,7 @@ export function AuthPage({ onAuthenticate }: AuthPageProps) {
                       }}
                       placeholder="e.g. Maya Patel"
                       aria-invalid={Boolean(errors.fullName)}
-                      className={`mt-1.5 block w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-600/20 ${
+                      className={`mt-1.5 block w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-600/20 disabled:bg-slate-50 ${
                         errors.fullName
                           ? 'border-red-400 focus:border-red-500'
                           : 'border-slate-300 focus:border-blue-600'
@@ -393,33 +534,16 @@ export function AuthPage({ onAuthenticate }: AuthPageProps) {
 
                   <div>
                     <label
-                      htmlFor="signup-department"
-                      className="block text-sm font-medium text-slate-700"
-                    >
-                      Department or Club{' '}
-                      <span className="font-normal text-slate-400">(optional)</span>
-                    </label>
-                    <input
-                      id="signup-department"
-                      type="text"
-                      value={department}
-                      onChange={(e) => setDepartment(e.target.value)}
-                      placeholder="e.g. Computer Science · Robotics Club"
-                      className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
-                    />
-                  </div>
-
-                  <div>
-                    <label
                       htmlFor="signup-email"
                       className="block text-sm font-medium text-slate-700"
                     >
-                      University email
+                      Email address
                     </label>
                     <input
                       id="signup-email"
                       type="email"
                       autoComplete="email"
+                      disabled={busy}
                       value={email}
                       onChange={(e) => {
                         setEmail(e.target.value);
@@ -427,7 +551,7 @@ export function AuthPage({ onAuthenticate }: AuthPageProps) {
                       }}
                       placeholder="you@university.edu"
                       aria-invalid={Boolean(errors.email)}
-                      className={`mt-1.5 block w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-600/20 ${
+                      className={`mt-1.5 block w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-600/20 disabled:bg-slate-50 ${
                         errors.email
                           ? 'border-red-400 focus:border-red-500'
                           : 'border-slate-300 focus:border-blue-600'
@@ -453,6 +577,7 @@ export function AuthPage({ onAuthenticate }: AuthPageProps) {
                         id="signup-password"
                         type={showPassword ? 'text' : 'password'}
                         autoComplete="new-password"
+                        disabled={busy}
                         value={password}
                         onChange={(e) => {
                           setPassword(e.target.value);
@@ -461,7 +586,7 @@ export function AuthPage({ onAuthenticate }: AuthPageProps) {
                         }}
                         placeholder="At least 8 characters"
                         aria-invalid={Boolean(errors.password)}
-                        className={`block w-full rounded-lg border bg-white px-3.5 py-2.5 pr-11 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-600/20 ${
+                        className={`block w-full rounded-lg border bg-white px-3.5 py-2.5 pr-11 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-600/20 disabled:bg-slate-50 ${
                           errors.password
                             ? 'border-red-400 focus:border-red-500'
                             : 'border-slate-300 focus:border-blue-600'
@@ -496,6 +621,7 @@ export function AuthPage({ onAuthenticate }: AuthPageProps) {
                         id="signup-confirm-password"
                         type={showConfirmPassword ? 'text' : 'password'}
                         autoComplete="new-password"
+                        disabled={busy}
                         value={confirmPassword}
                         onChange={(e) => {
                           setConfirmPassword(e.target.value);
@@ -504,7 +630,7 @@ export function AuthPage({ onAuthenticate }: AuthPageProps) {
                         }}
                         placeholder="Re-enter your password"
                         aria-invalid={Boolean(errors.confirmPassword)}
-                        className={`block w-full rounded-lg border bg-white px-3.5 py-2.5 pr-11 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-600/20 ${
+                        className={`block w-full rounded-lg border bg-white px-3.5 py-2.5 pr-11 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-600/20 disabled:bg-slate-50 ${
                           errors.confirmPassword
                             ? 'border-red-400 focus:border-red-500'
                             : 'border-slate-300 focus:border-blue-600'
@@ -533,27 +659,22 @@ export function AuthPage({ onAuthenticate }: AuthPageProps) {
 
                   <button
                     type="submit"
-                    className="w-full flex items-center justify-center gap-2 rounded-lg bg-[#0F172A] px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+                    disabled={busy}
+                    className="w-full flex items-center justify-center gap-2 rounded-lg bg-[#0F172A] px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 transition-colors disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
                   >
-                    <span>Create Account (UI Preview)</span>
-                    <ArrowRight className="h-4 w-4" />
+                    {isSubmitting ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <span>Creating Account...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Create Account</span>
+                        <ArrowRight className="h-4 w-4" />
+                      </>
+                    )}
                   </button>
                 </form>
-
-                <div className="my-5 flex items-center gap-3">
-                  <div className="h-px flex-1 bg-slate-200" />
-                  <span className="text-xs text-slate-500">or skip sign up</span>
-                  <div className="h-px flex-1 bg-slate-200" />
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleDemoAccess}
-                  className="w-full flex items-center justify-center gap-2 rounded-lg border border-blue-200 bg-blue-50/70 px-4 py-2.5 text-sm font-medium text-blue-700 hover:bg-blue-100/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
-                >
-                  <span>Continue in Demo Mode</span>
-                  <ArrowRight className="h-4 w-4" />
-                </button>
 
                 <p className="mt-6 text-center text-sm text-slate-600">
                   Already have an account?{' '}
@@ -584,7 +705,7 @@ export function AuthPage({ onAuthenticate }: AuthPageProps) {
                     Reset your password
                   </h2>
                   <p className="mt-1.5 text-sm text-slate-600">
-                    Enter your email address to preview the password recovery flow.
+                    Enter your account email and we will send you a password reset link.
                   </p>
                 </div>
 
@@ -594,29 +715,21 @@ export function AuthPage({ onAuthenticate }: AuthPageProps) {
                       <CheckCircle2 className="h-4.5 w-4.5 text-emerald-600 shrink-0 mt-0.5" />
                       <div>
                         <p className="text-sm font-medium text-emerald-900">
-                          Demo reset preview confirmed
+                          Password reset email sent
                         </p>
                         <p className="mt-1 text-xs text-emerald-800 leading-relaxed">
-                          In a connected backend, a password reset link would be sent to{' '}
-                          <span className="font-medium">{email}</span>. Because this is a
-                          frontend-only preview, no email was sent.
+                          Check <span className="font-medium">{email}</span> for a password reset
+                          link from Firebase Authentication.
                         </p>
                       </div>
                     </div>
-                    <div className="mt-4 flex items-center gap-2.5">
+                    <div className="mt-4">
                       <button
                         type="button"
                         onClick={() => switchScreen('login')}
                         className="px-3.5 py-2 text-xs font-medium text-white bg-[#0F172A] rounded-lg hover:bg-slate-800 transition-colors"
                       >
                         Return to Sign In
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleDemoAccess}
-                        className="px-3.5 py-2 text-xs font-medium text-blue-700 bg-white border border-blue-200 rounded-lg hover:bg-blue-50 transition-colors"
-                      >
-                        Continue in Demo Mode
                       </button>
                     </div>
                   </div>
@@ -633,6 +746,7 @@ export function AuthPage({ onAuthenticate }: AuthPageProps) {
                         id="forgot-email"
                         type="email"
                         autoComplete="email"
+                        disabled={busy}
                         value={email}
                         onChange={(e) => {
                           setEmail(e.target.value);
@@ -640,7 +754,7 @@ export function AuthPage({ onAuthenticate }: AuthPageProps) {
                         }}
                         placeholder="you@university.edu"
                         aria-invalid={Boolean(errors.email)}
-                        className={`mt-1.5 block w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-600/20 ${
+                        className={`mt-1.5 block w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-600/20 disabled:bg-slate-50 ${
                           errors.email
                             ? 'border-red-400 focus:border-red-500'
                             : 'border-slate-300 focus:border-blue-600'
@@ -656,9 +770,17 @@ export function AuthPage({ onAuthenticate }: AuthPageProps) {
 
                     <button
                       type="submit"
-                      className="w-full flex items-center justify-center gap-2 rounded-lg bg-[#0F172A] px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 transition-colors"
+                      disabled={busy}
+                      className="w-full flex items-center justify-center gap-2 rounded-lg bg-[#0F172A] px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 transition-colors disabled:opacity-60"
                     >
-                      <span>Send Reset Link (UI Preview)</span>
+                      {isSubmitting ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          <span>Sending Reset Link...</span>
+                        </>
+                      ) : (
+                        <span>Send Reset Link</span>
+                      )}
                     </button>
                   </form>
                 )}

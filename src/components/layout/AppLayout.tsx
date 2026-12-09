@@ -7,6 +7,8 @@ import {
   LogOut,
   Menu,
   X,
+  AlertCircle,
+  RefreshCw,
 } from 'lucide-react';
 import { AppPage, UserSession } from '../../types/email';
 
@@ -16,6 +18,8 @@ interface AppLayoutProps {
   draftCount: number;
   session: UserSession;
   onLogout: () => void;
+  onResendVerification: () => void;
+  onRefreshVerification: () => void;
   children: React.ReactNode;
 }
 
@@ -39,6 +43,8 @@ export function AppLayout({
   draftCount,
   session,
   onLogout,
+  onResendVerification,
+  onRefreshVerification,
   children,
 }: AppLayoutProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -120,9 +126,9 @@ export function AppLayout({
         <div className="flex-1 overflow-y-auto px-3 py-5">{renderNavLinks()}</div>
 
         <div className="border-t border-slate-200/80 px-5 py-4 text-xs text-slate-500 leading-relaxed">
-          <p className="font-medium text-slate-700">Frontend Preview Mode</p>
+          <p className="font-medium text-slate-700">Drafts Only</p>
           <p className="mt-0.5">
-            Drafts stay in this browser session only. Emails are never sent automatically.
+            Drafts sync privately to your Firestore account and are never sent automatically.
           </p>
         </div>
       </aside>
@@ -164,9 +170,7 @@ export function AppLayout({
                 </div>
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-slate-900 truncate">{session.name}</p>
-                  <p className="text-xs text-slate-500 truncate">
-                    {session.isDemoMode ? 'Demo Mode' : session.email}
-                  </p>
+                  <p className="text-xs text-slate-500 truncate">{session.email}</p>
                 </div>
               </div>
               <button
@@ -224,9 +228,7 @@ export function AppLayout({
             <div className="hidden sm:flex items-center gap-3">
               <div className="text-right">
                 <p className="text-sm font-medium text-slate-900 leading-tight">{session.name}</p>
-                <p className="text-xs text-slate-500 leading-tight mt-0.5">
-                  {session.isDemoMode ? 'Demo Mode' : 'Preview Account'}
-                </p>
+                <p className="text-xs text-slate-500 leading-tight mt-0.5">{session.email}</p>
               </div>
               <div
                 aria-hidden="true"
@@ -248,6 +250,39 @@ export function AppLayout({
             </button>
           </div>
         </header>
+
+        {/* Email Verification Banner (for unverified email/password signups) */}
+        {!session.emailVerified && (
+          <div className="bg-amber-50 border-b border-amber-200 px-4 sm:px-6 lg:px-8 py-3">
+            <div className="max-w-6xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-amber-900">
+              <div className="flex items-start gap-2">
+                <AlertCircle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                <p className="leading-relaxed">
+                  <strong className="font-semibold">Verify your email to save drafts:</strong> We
+                  sent a verification link to <span className="font-medium">{session.email}</span>.
+                  Firestore security rules require a verified email before saving or editing drafts.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={onRefreshVerification}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-amber-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-800 transition-colors whitespace-nowrap"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  <span>I&apos;ve Verified</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onResendVerification}
+                  className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-medium text-amber-900 hover:bg-amber-100/60 transition-colors whitespace-nowrap"
+                >
+                  Resend Email
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Page Viewport */}
         <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-9">

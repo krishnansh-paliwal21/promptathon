@@ -24,6 +24,7 @@ export interface ComposeInput {
 
 export interface EmailDraft {
   id: string;
+  ownerId?: string;
   subject: string;
   body: string;
   recipientRole: RecipientRole;
@@ -31,15 +32,14 @@ export interface EmailDraft {
   purpose: string;
   keyPoints: string;
   updatedAt: string;
-  isDemo?: boolean;
   isSaved?: boolean;
 }
 
 export interface UserSession {
+  uid: string;
   name: string;
   email: string;
-  department: string;
-  isDemoMode: boolean;
+  emailVerified: boolean;
 }
 
 export interface ComposePreset {
@@ -85,3 +85,10 @@ export const EMAIL_TONES: EmailTone[] = [
   'Friendly',
   'Persuasive',
 ];
+
+export const CLIENT_FIELD_LIMITS = {
+  purposeMax: 1500,
+  keyPointsMax: 2000,
+  subjectMax: 200,
+  bodyMax: 10000,
+} as const;

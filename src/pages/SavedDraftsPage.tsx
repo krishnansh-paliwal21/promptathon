@@ -7,19 +7,25 @@ import {
   FolderOpen,
   Copy,
   Check,
-  RotateCcw,
+  Sparkles,
   FileText,
-  Info,
+  RefreshCw,
+  AlertCircle,
+  Loader2,
 } from 'lucide-react';
 import { EmailDraft, RECIPIENT_ROLES, RecipientRole } from '../types/email';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 
 interface SavedDraftsPageProps {
   drafts: EmailDraft[];
+  isLoading: boolean;
+  loadError: string | null;
+  isSeeding: boolean;
+  onRefresh: () => void;
   onOpenDraft: (draft: EmailDraft) => void;
-  onDeleteDraft: (id: string) => void;
+  onDeleteDraft: (id: string) => Promise<void>;
   onComposeNew: () => void;
-  onRestoreDemoDrafts: () => void;
+  onSeedSampleDrafts: () => Promise<void>;
   onCopyDraft: (draft: EmailDraft) => void;
 }
 
@@ -46,15 +52,20 @@ function formatRelativeTime(isoString: string): string {
 
 export function SavedDraftsPage({
   drafts,
+  isLoading,
+  loadError,
+  isSeeding,
+  onRefresh,
   onOpenDraft,
   onDeleteDraft,
   onComposeNew,
-  onRestoreDemoDrafts,
+  onSeedSampleDrafts,
   onCopyDraft,
 }: SavedDraftsPageProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState<'All' | RecipientRole>('All');
   const [pendingDelete, setPendingDelete] = useState<EmailDraft | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const filteredDrafts = useMemo(() => {
@@ -82,10 +93,15 @@ export function SavedDraftsPage({
     }, 1800);
   };
 
-  const handleConfirmDelete = () => {
-    if (!pendingDelete) return;
-    onDeleteDraft(pendingDelete.id);
-    setPendingDelete(null);
+  const handleConfirmDelete = async () => {
+    if (!pendingDelete || isDeleting) return;
+    setIsDeleting(true);
+    try {
+      await onDeleteDraft(pendingDelete.id);
+      setPendingDelete(null);
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   const hasFiltersActive = searchQuery.trim().length > 0 || roleFilter !== 'All';
@@ -99,33 +115,54 @@ export function SavedDraftsPage({
             Saved Drafts
           </h2>
           <p className="mt-1.5 text-sm text-slate-600">
-            Reopen, refine, copy, or remove your campus email drafts during this session.
+            Reopen, edit, copy, or delete your private email drafts saved in Cloud Firestore.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onComposeNew}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700 transition-colors whitespace-nowrap shrink-0 self-start sm:self-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
-        >
-          <PenSquare className="h-4 w-4" />
-          <span>New Draft</span>
-        </button>
+        <div className="flex items-center gap-2.5 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={onRefresh}
+            disabled={isLoading}
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 disabled:opacity-50"
+          >
+            <RefreshCw className={`h-4 w-4 text-slate-500 ${isLoading ? 'animate-spin' : ''}`} />
+            <span>Refresh</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onComposeNew}
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+          >
+            <PenSquare className="h-4 w-4" />
+            <span>New Draft</span>
+          </button>
+        </div>
       </div>
 
-      {/* Clearly Labelled Demo Data Notice */}
-      <div className="flex items-start gap-2.5 rounded-xl bg-slate-50 border border-slate-200/80 px-4 py-3 text-xs text-slate-600 leading-relaxed">
-        <Info className="h-4 w-4 text-blue-600 shrink-0 mt-0.5" />
-        <p>
-          <strong className="font-semibold text-slate-800">Demo Data &amp; Session State:</strong>{' '}
-          Preloaded entries are sample campus drafts for preview. Creating, editing, and deleting
-          updates frontend state during this session only—permanent database storage is not
-          connected yet.
-        </p>
-      </div>
+      {/* Error State */}
+      {loadError && (
+        <div
+          role="alert"
+          className="flex items-start justify-between gap-4 rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-900"
+        >
+          <div className="flex items-start gap-2.5">
+            <AlertCircle className="h-4.5 w-4.5 text-red-600 shrink-0 mt-0.5" />
+            <span>{loadError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={onRefresh}
+            className="text-xs font-semibold text-red-800 hover:underline whitespace-nowrap"
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* Search & Interactive Role Filter Toolbar */}
-      {drafts.length > 0 && (
+      {!isLoading && drafts.length > 0 && (
         <div className="space-y-3">
           <div className="flex flex-col md:flex-row md:items-center gap-3">
             <div className="relative flex-1">
@@ -182,8 +219,18 @@ export function SavedDraftsPage({
         </div>
       )}
 
-      {/* Draft List / Empty States */}
-      {drafts.length === 0 ? (
+      {/* Loading Skeleton / Draft List / Empty States */}
+      {isLoading ? (
+        <div className="rounded-xl bg-white border border-slate-200 divide-y divide-slate-200 overflow-hidden">
+          {[1, 2, 3].map((row) => (
+            <div key={row} className="p-5 sm:p-6 animate-pulse space-y-2.5">
+              <div className="h-5 w-2/3 rounded bg-slate-200" />
+              <div className="h-3.5 w-1/3 rounded bg-slate-100" />
+              <div className="h-4 w-5/6 rounded bg-slate-100" />
+            </div>
+          ))}
+        </div>
+      ) : drafts.length === 0 ? (
         <div className="rounded-xl bg-white border border-slate-200 px-6 py-14 text-center">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-slate-100 text-slate-500">
             <FileText className="h-6 w-6" />
@@ -192,8 +239,8 @@ export function SavedDraftsPage({
             No saved drafts yet
           </h3>
           <p className="mt-1.5 text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
-            Your saved drafts will appear here once you generate and save an email from the Compose
-            workspace.
+            Drafts you generate and save will appear here securely under your account. Start by
+            composing a new email or load a few sample campus drafts to explore.
           </p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
             <button
@@ -206,11 +253,16 @@ export function SavedDraftsPage({
             </button>
             <button
               type="button"
-              onClick={onRestoreDemoDrafts}
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
+              disabled={isSeeding}
+              onClick={onSeedSampleDrafts}
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap disabled:opacity-60"
             >
-              <RotateCcw className="h-4 w-4 text-slate-500" />
-              <span>Restore Demo Drafts</span>
+              {isSeeding ? (
+                <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
+              ) : (
+                <Sparkles className="h-4 w-4 text-slate-500" />
+              )}
+              <span>{isSeeding ? 'Saving Samples...' : 'Add Sample Campus Drafts'}</span>
             </button>
           </div>
         </div>
@@ -268,14 +320,6 @@ export function SavedDraftsPage({
                     <span className="font-mono tabular-nums">
                       {formatRelativeTime(draft.updatedAt)}
                     </span>
-                    {draft.isDemo && (
-                      <>
-                        <span aria-hidden="true" className="text-slate-300">
-                          ·
-                        </span>
-                        <span className="text-blue-700 font-medium">Demo data</span>
-                      </>
-                    )}
                   </div>
 
                   <p className="text-sm text-slate-600 line-clamp-2 leading-relaxed">
@@ -328,13 +372,15 @@ export function SavedDraftsPage({
       <ConfirmDialog
         open={Boolean(pendingDelete)}
         title="Delete this draft?"
-        description="This removes the draft from your current browser session. This action cannot be undone."
+        description="This permanently removes the draft from your Cloud Firestore library. This action cannot be undone."
         itemPreview={pendingDelete?.subject}
-        confirmLabel="Delete Draft"
+        confirmLabel={isDeleting ? 'Deleting...' : 'Delete Draft'}
         cancelLabel="Cancel"
         destructive
         onConfirm={handleConfirmDelete}
-        onCancel={() => setPendingDelete(null)}
+        onCancel={() => {
+          if (!isDeleting) setPendingDelete(null);
+        }}
       />
     </div>
   );

@@ -41,15 +41,17 @@ function mapFirebaseAuthError(error: unknown): string {
     case 'auth/invalid-credential':
     case 'auth/wrong-password':
     case 'auth/user-not-found':
-      return 'Incorrect email or password. Please check your credentials and try again.';
+      return 'Incorrect email or password. If you have not created a password account yet (or previously used Google), click "Create an account" or use "Continue with Google".';
     case 'auth/email-already-in-use':
-      return 'An account with this email already exists. Try signing in instead.';
+      return 'An account with this email already exists. Try signing in with your password or click "Continue with Google".';
     case 'auth/weak-password':
       return 'Please choose a stronger password (at least 8 characters).';
     case 'auth/invalid-email':
       return 'Please enter a valid email address.';
     case 'auth/operation-not-allowed':
-      return 'Email/Password sign-in is not enabled yet in Firebase Console. Enable it under Authentication > Sign-in method, or use Continue with Google below.';
+    case 'auth/configuration-not-found':
+    case 'auth/admin-restricted-operation':
+      return 'Email/Password sign-in is not enabled in Firebase Console yet. Enable it under Firebase Console → Authentication → Sign-in method → Email/Password, or use "Continue with Google" above.';
     case 'auth/popup-closed-by-user':
       return 'Google sign-in popup was closed before completing sign-in.';
     case 'auth/popup-blocked':
@@ -57,7 +59,9 @@ function mapFirebaseAuthError(error: unknown): string {
     case 'auth/too-many-requests':
       return 'Too many attempts. Please wait a few minutes before trying again.';
     default:
-      return 'Authentication failed. Please try again.';
+      return code
+        ? `Authentication failed (${code}). Please try again or use "Continue with Google".`
+        : 'Authentication failed. Please try again.';
   }
 }
 

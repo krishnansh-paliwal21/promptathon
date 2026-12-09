@@ -1,0 +1,6 @@
+{
+  "name": "Smart Email Writing Assistant",
+  "description": "A clean frontend productivity tool helping university students and campus club coordinators draft, edit, and organize professional emails.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

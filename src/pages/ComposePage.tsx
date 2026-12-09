@@ -1,0 +1,328 @@
+import React, { useRef, useState } from 'react';
+import {
+  Sparkles,
+  Loader2,
+  AlertCircle,
+  RotateCcw,
+  ArrowUpRight,
+  Info,
+} from 'lucide-react';
+import {
+  ComposeInput,
+  ComposePreset,
+  EMAIL_TONES,
+  EmailTone,
+  RECIPIENT_ROLES,
+  RecipientRole,
+} from '../types/email';
+import { COMPOSE_PRESETS } from '../data/demoDrafts';
+
+interface ComposePageProps {
+  formData: ComposeInput;
+  onChange: (next: ComposeInput) => void;
+  onGenerate: (input: ComposeInput) => Promise<void>;
+  isGenerating: boolean;
+  onOpenTips: () => void;
+}
+
+export function ComposePage({
+  formData,
+  onChange,
+  onGenerate,
+  isGenerating,
+  onOpenTips,
+}: ComposePageProps) {
+  const [purposeError, setPurposeError] = useState<string | null>(null);
+  const purposeInputRef = useRef<HTMLTextAreaElement>(null);
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+
+    if (!formData.purpose.trim()) {
+      setPurposeError(
+        'Please describe the purpose of your email before generating a draft.'
+      );
+      purposeInputRef.current?.focus();
+      return;
+    }
+
+    setPurposeError(null);
+    await onGenerate(formData);
+  };
+
+  const handleApplyPreset = (preset: ComposePreset) => {
+    setPurposeError(null);
+    onChange({
+      recipientRole: preset.recipientRole,
+      tone: preset.tone,
+      purpose: preset.purpose,
+      keyPoints: preset.keyPoints,
+    });
+  };
+
+  const handleReset = () => {
+    setPurposeError(null);
+    onChange({
+      recipientRole: 'Professor',
+      tone: 'Polite',
+      purpose: '',
+      keyPoints: '',
+    });
+  };
+
+  const hasContent =
+    formData.purpose.trim().length > 0 || formData.keyPoints.trim().length > 0;
+
+  return (
+    <div className="space-y-8">
+      {/* Page Intro */}
+      <div className="max-w-2xl">
+        <h2 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900">
+          Write better emails, effortlessly.
+        </h2>
+        <p className="mt-2 text-sm sm:text-base text-slate-600 leading-relaxed">
+          Choose who you are writing to, explain your purpose, and pick the right tone. We will
+          prepare a structured draft you can edit, copy, and save—never sent automatically.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        {/* Primary Compose Form Card */}
+        <section className="lg:col-span-8 rounded-xl bg-white border border-slate-200 p-6 sm:p-8 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-5 mb-6 border-b border-slate-100">
+            <div>
+              <h3 className="font-display text-base font-semibold text-slate-900">
+                Email Details
+              </h3>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Powered by a frontend demo generator · Not yet connected to Gemini
+              </p>
+            </div>
+            {hasContent && (
+              <button
+                type="button"
+                onClick={handleReset}
+                disabled={isGenerating}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-800 transition-colors disabled:opacity-50"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>Clear form</span>
+              </button>
+            )}
+          </div>
+
+          <form onSubmit={handleSubmit} noValidate className="space-y-6">
+            {/* Role & Tone Row */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+              <div>
+                <label
+                  htmlFor="recipient-role"
+                  className="block text-sm font-medium text-slate-800"
+                >
+                  Recipient Role
+                </label>
+                <select
+                  id="recipient-role"
+                  value={formData.recipientRole}
+                  disabled={isGenerating}
+                  onChange={(e) =>
+                    onChange({
+                      ...formData,
+                      recipientRole: e.target.value as RecipientRole,
+                    })
+                  }
+                  className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 transition-colors focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 disabled:bg-slate-50 disabled:text-slate-500"
+                >
+                  {RECIPIENT_ROLES.map((role) => (
+                    <option key={role} value={role}>
+                      {role}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1.5 text-xs text-slate-500">
+                  Adjusts greeting, structure, and signature format.
+                </p>
+              </div>
+
+              <div>
+                <label htmlFor="email-tone" className="block text-sm font-medium text-slate-800">
+                  Tone
+                </label>
+                <select
+                  id="email-tone"
+                  value={formData.tone}
+                  disabled={isGenerating}
+                  onChange={(e) =>
+                    onChange({
+                      ...formData,
+                      tone: e.target.value as EmailTone,
+                    })
+                  }
+                  className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 transition-colors focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 disabled:bg-slate-50 disabled:text-slate-500"
+                >
+                  {EMAIL_TONES.map((tone) => (
+                    <option key={tone} value={tone}>
+                      {tone}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1.5 text-xs text-slate-500">
+                  Sets phrasing warmth, formality, and closing style.
+                </p>
+              </div>
+            </div>
+
+            {/* Purpose (Required) */}
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="email-purpose" className="block text-sm font-medium text-slate-800">
+                  Purpose <span className="text-red-600">*</span>
+                </label>
+                <span className="font-mono text-xs text-slate-400 tabular-nums">
+                  {formData.purpose.trim().length} chars
+                </span>
+              </div>
+              <textarea
+                ref={purposeInputRef}
+                id="email-purpose"
+                rows={4}
+                required
+                disabled={isGenerating}
+                value={formData.purpose}
+                onChange={(e) => {
+                  onChange({ ...formData, purpose: e.target.value });
+                  if (purposeError && e.target.value.trim()) {
+                    setPurposeError(null);
+                  }
+                }}
+                placeholder="Describe why you are writing this email. For example: Request a 2-day extension for the CS 304 lab report due to representing the university at a hackathon."
+                aria-invalid={Boolean(purposeError)}
+                aria-describedby={purposeError ? 'purpose-error' : 'purpose-hint'}
+                className={`mt-1.5 block w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 leading-relaxed transition-colors focus:outline-none focus:ring-2 focus:ring-blue-600/20 disabled:bg-slate-50 disabled:text-slate-500 resize-y ${
+                  purposeError
+                    ? 'border-red-400 focus:border-red-500'
+                    : 'border-slate-300 focus:border-blue-600'
+                }`}
+              />
+              {purposeError ? (
+                <p
+                  id="purpose-error"
+                  role="alert"
+                  className="mt-2 flex items-center gap-1.5 text-xs font-medium text-red-600"
+                >
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  <span>{purposeError}</span>
+                </p>
+              ) : (
+                <p id="purpose-hint" className="mt-1.5 text-xs text-slate-500">
+                  One or two clear sentences are enough to produce a focused draft.
+                </p>
+              )}
+            </div>
+
+            {/* Key Points (Optional) */}
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="email-key-points"
+                  className="block text-sm font-medium text-slate-800"
+                >
+                  Key Points{' '}
+                  <span className="font-normal text-slate-400">(optional)</span>
+                </label>
+                <span className="text-xs text-slate-400">One detail per line</span>
+              </div>
+              <textarea
+                id="email-key-points"
+                rows={4}
+                disabled={isGenerating}
+                value={formData.keyPoints}
+                onChange={(e) => onChange({ ...formData, keyPoints: e.target.value })}
+                placeholder={`Course code, dates, deadlines, venue, or attachments to mention:\nCourse: CS 304 Section B\nOriginal due date: Friday 11:59 PM\nProposed submission: Sunday 11:59 PM`}
+                className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 leading-relaxed transition-colors focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 disabled:bg-slate-50 disabled:text-slate-500 resize-y"
+              />
+            </div>
+
+            {/* Submit Bar */}
+            <div className="pt-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-t border-slate-100">
+              <p className="text-xs text-slate-500 flex items-center gap-1.5">
+                <Info className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                <span>Opens in the Draft Editor — never sends automatically.</span>
+              </p>
+
+              <button
+                type="submit"
+                disabled={isGenerating}
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-6 py-3 text-sm font-medium text-white hover:bg-blue-700 transition-colors whitespace-nowrap shrink-0 disabled:bg-blue-400 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+              >
+                {isGenerating ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>Generating Demo Draft...</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="h-4 w-4" />
+                    <span>Generate Email</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </form>
+        </section>
+
+        {/* Secondary Guidance & Quick-Start Column */}
+        <aside className="lg:col-span-4 space-y-6">
+          <div className="rounded-xl bg-white border border-slate-200 p-6">
+            <h3 className="font-display text-sm font-semibold text-slate-900">
+              Quick-start campus examples
+            </h3>
+            <p className="mt-1 text-xs text-slate-500 leading-relaxed">
+              Select a common university scenario to prefill the form and test the demo generator.
+            </p>
+
+            <div className="mt-4 divide-y divide-slate-100">
+              {COMPOSE_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  disabled={isGenerating}
+                  onClick={() => handleApplyPreset(preset)}
+                  className="group w-full text-left py-3 first:pt-1 last:pb-0 transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:text-blue-700"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-medium text-slate-800 group-hover:text-blue-600 transition-colors">
+                      {preset.title}
+                    </span>
+                    <ArrowUpRight className="h-3.5 w-3.5 text-slate-400 group-hover:text-blue-600 shrink-0 transition-colors" />
+                  </div>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    {preset.recipientRole} · {preset.tone}
+                  </p>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-5">
+            <h3 className="font-display text-sm font-semibold text-slate-900">
+              Need etiquette guidance?
+            </h3>
+            <p className="mt-1 text-xs text-slate-600 leading-relaxed">
+              Review concise campus examples for subject lines, faculty greetings, and polite
+              closings before sending your final message.
+            </p>
+            <button
+              type="button"
+              onClick={onOpenTips}
+              className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 hover:text-blue-700 hover:underline focus-visible:outline-none focus-visible:underline"
+            >
+              <span>Browse Writing Tips</span>
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}

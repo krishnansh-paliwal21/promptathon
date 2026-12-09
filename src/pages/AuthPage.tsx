@@ -19,8 +19,15 @@ import {
   Loader2,
 } from 'lucide-react';
 import { auth, googleProvider } from '../firebase';
+import { ThemeMode } from '../hooks/useTheme';
+import { ThemeToggle } from '../components/ui/ThemeToggle';
 
 type AuthScreen = 'login' | 'signup' | 'forgot';
+
+interface AuthPageProps {
+  theme: ThemeMode;
+  onToggleTheme: () => void;
+}
 
 interface FieldErrors {
   fullName?: string;
@@ -65,7 +72,7 @@ function mapFirebaseAuthError(error: unknown): string {
   }
 }
 
-export function AuthPage() {
+export function AuthPage({ theme, onToggleTheme }: AuthPageProps) {
   const [screen, setScreen] = useState<AuthScreen>('login');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -211,9 +218,9 @@ export function AuthPage() {
   const busy = isSubmitting || isGoogleLoading;
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] lg:grid lg:grid-cols-12">
+    <div className="min-h-screen bg-[#F8FAFC] dark:bg-slate-950 lg:grid lg:grid-cols-12 transition-colors">
       {/* Left Brand & Value Context Column */}
-      <aside className="hidden lg:flex lg:col-span-5 xl:col-span-5 flex-col justify-between bg-[#0F172A] text-white px-12 py-12">
+      <aside className="hidden lg:flex lg:col-span-5 xl:col-span-5 flex-col justify-between bg-[#0F172A] dark:bg-slate-900 dark:border-r dark:border-slate-800 text-white px-12 py-12">
         <div>
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white">
@@ -261,25 +268,29 @@ export function AuthPage() {
       </aside>
 
       {/* Right Authentication Form Area */}
-      <main className="lg:col-span-7 xl:col-span-7 flex flex-col justify-center px-4 py-10 sm:px-8 lg:px-16">
-        <div className="mx-auto w-full max-w-md">
+      <main className="lg:col-span-7 xl:col-span-7 relative flex flex-col justify-center px-4 py-10 sm:px-8 lg:px-16">
+        <div className="absolute top-5 right-5 sm:top-6 sm:right-8">
+          <ThemeToggle theme={theme} onToggle={onToggleTheme} showLabel />
+        </div>
+
+        <div className="mx-auto w-full max-w-md mt-8 sm:mt-0">
           {/* Mobile Brand Header */}
           <div className="flex items-center gap-2.5 mb-8 lg:hidden">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-600 text-white">
               <Mail className="h-4.5 w-4.5" />
             </div>
-            <span className="font-display text-base font-semibold tracking-tight text-slate-900">
+            <span className="font-display text-base font-semibold tracking-tight text-slate-900 dark:text-slate-100">
               Smart Email Writing Assistant
             </span>
           </div>
 
-          <div className="rounded-xl bg-white border border-slate-200 p-6 sm:p-8 shadow-sm shadow-slate-900/[0.03]">
+          <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 sm:p-8 shadow-sm shadow-slate-900/[0.03] dark:shadow-black/30">
             {authError && (
               <div
                 role="alert"
-                className="mb-5 flex items-start gap-2.5 rounded-lg bg-red-50 border border-red-200 px-3.5 py-3 text-xs text-red-800 leading-relaxed"
+                className="mb-5 flex items-start gap-2.5 rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800/70 px-3.5 py-3 text-xs text-red-800 dark:text-red-200 leading-relaxed"
               >
-                <AlertCircle className="h-4 w-4 text-red-600 shrink-0 mt-0.5" />
+                <AlertCircle className="h-4 w-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
                 <span>{authError}</span>
               </div>
             )}
@@ -287,10 +298,10 @@ export function AuthPage() {
             {screen === 'login' && (
               <>
                 <div>
-                  <h2 className="font-display text-2xl font-semibold tracking-tight text-slate-900">
+                  <h2 className="font-display text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
                     Sign in to your workspace
                   </h2>
-                  <p className="mt-1.5 text-sm text-slate-600">
+                  <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-400">
                     Access AI email drafting and your saved Firestore drafts.
                   </p>
                 </div>
@@ -301,10 +312,10 @@ export function AuthPage() {
                     type="button"
                     disabled={busy}
                     onClick={handleGoogleSignIn}
-                    className="w-full flex items-center justify-center gap-2.5 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-50 transition-colors disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+                    className="w-full flex items-center justify-center gap-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2.5 text-sm font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-700/80 transition-colors disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900"
                   >
                     {isGoogleLoading ? (
-                      <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
+                      <Loader2 className="h-4 w-4 animate-spin text-blue-600 dark:text-blue-400" />
                     ) : (
                       <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
                         <path
@@ -330,14 +341,19 @@ export function AuthPage() {
                 </div>
 
                 <div className="my-5 flex items-center gap-3">
-                  <div className="h-px flex-1 bg-slate-200" />
-                  <span className="text-xs text-slate-500">or sign in with email</span>
-                  <div className="h-px flex-1 bg-slate-200" />
+                  <div className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
+                    or sign in with email
+                  </span>
+                  <div className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
                 </div>
 
                 <form onSubmit={handleLoginSubmit} noValidate className="space-y-4">
                   <div>
-                    <label htmlFor="login-email" className="block text-sm font-medium text-slate-700">
+                    <label
+                      htmlFor="login-email"
+                      className="block text-sm font-medium text-slate-700 dark:text-slate-200"
+                    >
                       Email address
                     </label>
                     <input
@@ -352,14 +368,14 @@ export function AuthPage() {
                       }}
                       placeholder="you@university.edu"
                       aria-invalid={Boolean(errors.email)}
-                      className={`mt-1.5 block w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-600/20 disabled:bg-slate-50 ${
+                      className={`mt-1.5 block w-full rounded-lg border bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500/25 disabled:bg-slate-50 dark:disabled:bg-slate-800 ${
                         errors.email
-                          ? 'border-red-400 focus:border-red-500'
-                          : 'border-slate-300 focus:border-blue-600'
+                          ? 'border-red-400 dark:border-red-500 focus:border-red-500'
+                          : 'border-slate-300 dark:border-slate-700 focus:border-blue-500'
                       }`}
                     />
                     {errors.email && (
-                      <p className="mt-1.5 flex items-center gap-1.5 text-xs text-red-600">
+                      <p className="mt-1.5 flex items-center gap-1.5 text-xs text-red-600 dark:text-red-400">
                         <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                         <span>{errors.email}</span>
                       </p>
@@ -370,14 +386,14 @@ export function AuthPage() {
                     <div className="flex items-center justify-between gap-2">
                       <label
                         htmlFor="login-password"
-                        className="block text-sm font-medium text-slate-700"
+                        className="block text-sm font-medium text-slate-700 dark:text-slate-200"
                       >
                         Password
                       </label>
                       <button
                         type="button"
                         onClick={() => switchScreen('forgot')}
-                        className="text-xs font-medium text-blue-600 hover:text-blue-700 focus-visible:outline-none focus-visible:underline"
+                        className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 focus-visible:outline-none focus-visible:underline"
                       >
                         Forgot password?
                       </button>
@@ -396,23 +412,23 @@ export function AuthPage() {
                         }}
                         placeholder="Enter your password"
                         aria-invalid={Boolean(errors.password)}
-                        className={`block w-full rounded-lg border bg-white px-3.5 py-2.5 pr-11 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-600/20 disabled:bg-slate-50 ${
+                        className={`block w-full rounded-lg border bg-white dark:bg-slate-950 px-3.5 py-2.5 pr-11 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500/25 disabled:bg-slate-50 dark:disabled:bg-slate-800 ${
                           errors.password
-                            ? 'border-red-400 focus:border-red-500'
-                            : 'border-slate-300 focus:border-blue-600'
+                            ? 'border-red-400 dark:border-red-500 focus:border-red-500'
+                            : 'border-slate-300 dark:border-slate-700 focus:border-blue-500'
                         }`}
                       />
                       <button
                         type="button"
                         onClick={() => setShowPassword((prev) => !prev)}
                         aria-label={showPassword ? 'Hide password' : 'Show password'}
-                        className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-700 focus-visible:outline-none focus-visible:text-blue-600"
+                        className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-200 focus-visible:outline-none focus-visible:text-blue-500"
                       >
                         {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                       </button>
                     </div>
                     {errors.password && (
-                      <p className="mt-1.5 flex items-center gap-1.5 text-xs text-red-600">
+                      <p className="mt-1.5 flex items-center gap-1.5 text-xs text-red-600 dark:text-red-400">
                         <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                         <span>{errors.password}</span>
                       </p>
@@ -422,7 +438,7 @@ export function AuthPage() {
                   <button
                     type="submit"
                     disabled={busy}
-                    className="w-full flex items-center justify-center gap-2 rounded-lg bg-[#0F172A] px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 transition-colors disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+                    className="w-full flex items-center justify-center gap-2 rounded-lg bg-[#0F172A] dark:bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 dark:hover:bg-blue-500 transition-colors disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900"
                   >
                     {isSubmitting ? (
                       <>
@@ -438,12 +454,12 @@ export function AuthPage() {
                   </button>
                 </form>
 
-                <p className="mt-6 text-center text-sm text-slate-600">
+                <p className="mt-6 text-center text-sm text-slate-600 dark:text-slate-400">
                   New to Smart Email Writing Assistant?{' '}
                   <button
                     type="button"
                     onClick={() => switchScreen('signup')}
-                    className="font-medium text-blue-600 hover:text-blue-700 hover:underline focus-visible:outline-none focus-visible:underline"
+                    className="font-medium text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 hover:underline focus-visible:outline-none focus-visible:underline"
                   >
                     Create an account
                   </button>
@@ -454,10 +470,10 @@ export function AuthPage() {
             {screen === 'signup' && (
               <>
                 <div>
-                  <h2 className="font-display text-2xl font-semibold tracking-tight text-slate-900">
+                  <h2 className="font-display text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
                     Create your account
                   </h2>
-                  <p className="mt-1.5 text-sm text-slate-600">
+                  <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-400">
                     Save and manage your campus email drafts securely across sessions.
                   </p>
                 </div>
@@ -467,10 +483,10 @@ export function AuthPage() {
                     type="button"
                     disabled={busy}
                     onClick={handleGoogleSignIn}
-                    className="w-full flex items-center justify-center gap-2.5 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-50 transition-colors disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+                    className="w-full flex items-center justify-center gap-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2.5 text-sm font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-700/80 transition-colors disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900"
                   >
                     {isGoogleLoading ? (
-                      <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
+                      <Loader2 className="h-4 w-4 animate-spin text-blue-600 dark:text-blue-400" />
                     ) : (
                       <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
                         <path
@@ -496,16 +512,18 @@ export function AuthPage() {
                 </div>
 
                 <div className="my-5 flex items-center gap-3">
-                  <div className="h-px flex-1 bg-slate-200" />
-                  <span className="text-xs text-slate-500">or register with email</span>
-                  <div className="h-px flex-1 bg-slate-200" />
+                  <div className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
+                    or register with email
+                  </span>
+                  <div className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
                 </div>
 
                 <form onSubmit={handleSignupSubmit} noValidate className="space-y-4">
                   <div>
                     <label
                       htmlFor="signup-name"
-                      className="block text-sm font-medium text-slate-700"
+                      className="block text-sm font-medium text-slate-700 dark:text-slate-200"
                     >
                       Full name
                     </label>
@@ -522,14 +540,14 @@ export function AuthPage() {
                       }}
                       placeholder="e.g. Maya Patel"
                       aria-invalid={Boolean(errors.fullName)}
-                      className={`mt-1.5 block w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-600/20 disabled:bg-slate-50 ${
+                      className={`mt-1.5 block w-full rounded-lg border bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500/25 disabled:bg-slate-50 dark:disabled:bg-slate-800 ${
                         errors.fullName
-                          ? 'border-red-400 focus:border-red-500'
-                          : 'border-slate-300 focus:border-blue-600'
+                          ? 'border-red-400 dark:border-red-500 focus:border-red-500'
+                          : 'border-slate-300 dark:border-slate-700 focus:border-blue-500'
                       }`}
                     />
                     {errors.fullName && (
-                      <p className="mt-1.5 flex items-center gap-1.5 text-xs text-red-600">
+                      <p className="mt-1.5 flex items-center gap-1.5 text-xs text-red-600 dark:text-red-400">
                         <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                         <span>{errors.fullName}</span>
                       </p>
@@ -539,7 +557,7 @@ export function AuthPage() {
                   <div>
                     <label
                       htmlFor="signup-email"
-                      className="block text-sm font-medium text-slate-700"
+                      className="block text-sm font-medium text-slate-700 dark:text-slate-200"
                     >
                       Email address
                     </label>
@@ -555,14 +573,14 @@ export function AuthPage() {
                       }}
                       placeholder="you@university.edu"
                       aria-invalid={Boolean(errors.email)}
-                      className={`mt-1.5 block w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-600/20 disabled:bg-slate-50 ${
+                      className={`mt-1.5 block w-full rounded-lg border bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500/25 disabled:bg-slate-50 dark:disabled:bg-slate-800 ${
                         errors.email
-                          ? 'border-red-400 focus:border-red-500'
-                          : 'border-slate-300 focus:border-blue-600'
+                          ? 'border-red-400 dark:border-red-500 focus:border-red-500'
+                          : 'border-slate-300 dark:border-slate-700 focus:border-blue-500'
                       }`}
                     />
                     {errors.email && (
-                      <p className="mt-1.5 flex items-center gap-1.5 text-xs text-red-600">
+                      <p className="mt-1.5 flex items-center gap-1.5 text-xs text-red-600 dark:text-red-400">
                         <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                         <span>{errors.email}</span>
                       </p>
@@ -572,7 +590,7 @@ export function AuthPage() {
                   <div>
                     <label
                       htmlFor="signup-password"
-                      className="block text-sm font-medium text-slate-700"
+                      className="block text-sm font-medium text-slate-700 dark:text-slate-200"
                     >
                       Password
                     </label>
@@ -590,23 +608,23 @@ export function AuthPage() {
                         }}
                         placeholder="At least 8 characters"
                         aria-invalid={Boolean(errors.password)}
-                        className={`block w-full rounded-lg border bg-white px-3.5 py-2.5 pr-11 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-600/20 disabled:bg-slate-50 ${
+                        className={`block w-full rounded-lg border bg-white dark:bg-slate-950 px-3.5 py-2.5 pr-11 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500/25 disabled:bg-slate-50 dark:disabled:bg-slate-800 ${
                           errors.password
-                            ? 'border-red-400 focus:border-red-500'
-                            : 'border-slate-300 focus:border-blue-600'
+                            ? 'border-red-400 dark:border-red-500 focus:border-red-500'
+                            : 'border-slate-300 dark:border-slate-700 focus:border-blue-500'
                         }`}
                       />
                       <button
                         type="button"
                         onClick={() => setShowPassword((prev) => !prev)}
                         aria-label={showPassword ? 'Hide password' : 'Show password'}
-                        className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-700"
+                        className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-200"
                       >
                         {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                       </button>
                     </div>
                     {errors.password && (
-                      <p className="mt-1.5 flex items-center gap-1.5 text-xs text-red-600">
+                      <p className="mt-1.5 flex items-center gap-1.5 text-xs text-red-600 dark:text-red-400">
                         <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                         <span>{errors.password}</span>
                       </p>
@@ -616,7 +634,7 @@ export function AuthPage() {
                   <div>
                     <label
                       htmlFor="signup-confirm-password"
-                      className="block text-sm font-medium text-slate-700"
+                      className="block text-sm font-medium text-slate-700 dark:text-slate-200"
                     >
                       Confirm password
                     </label>
@@ -634,17 +652,17 @@ export function AuthPage() {
                         }}
                         placeholder="Re-enter your password"
                         aria-invalid={Boolean(errors.confirmPassword)}
-                        className={`block w-full rounded-lg border bg-white px-3.5 py-2.5 pr-11 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-600/20 disabled:bg-slate-50 ${
+                        className={`block w-full rounded-lg border bg-white dark:bg-slate-950 px-3.5 py-2.5 pr-11 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500/25 disabled:bg-slate-50 dark:disabled:bg-slate-800 ${
                           errors.confirmPassword
-                            ? 'border-red-400 focus:border-red-500'
-                            : 'border-slate-300 focus:border-blue-600'
+                            ? 'border-red-400 dark:border-red-500 focus:border-red-500'
+                            : 'border-slate-300 dark:border-slate-700 focus:border-blue-500'
                         }`}
                       />
                       <button
                         type="button"
                         onClick={() => setShowConfirmPassword((prev) => !prev)}
                         aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
-                        className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-700"
+                        className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-200"
                       >
                         {showConfirmPassword ? (
                           <EyeOff className="h-4 w-4" />
@@ -654,7 +672,7 @@ export function AuthPage() {
                       </button>
                     </div>
                     {errors.confirmPassword && (
-                      <p className="mt-1.5 flex items-center gap-1.5 text-xs text-red-600">
+                      <p className="mt-1.5 flex items-center gap-1.5 text-xs text-red-600 dark:text-red-400">
                         <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                         <span>{errors.confirmPassword}</span>
                       </p>
@@ -664,7 +682,7 @@ export function AuthPage() {
                   <button
                     type="submit"
                     disabled={busy}
-                    className="w-full flex items-center justify-center gap-2 rounded-lg bg-[#0F172A] px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 transition-colors disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+                    className="w-full flex items-center justify-center gap-2 rounded-lg bg-[#0F172A] dark:bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 dark:hover:bg-blue-500 transition-colors disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900"
                   >
                     {isSubmitting ? (
                       <>
@@ -680,12 +698,12 @@ export function AuthPage() {
                   </button>
                 </form>
 
-                <p className="mt-6 text-center text-sm text-slate-600">
+                <p className="mt-6 text-center text-sm text-slate-600 dark:text-slate-400">
                   Already have an account?{' '}
                   <button
                     type="button"
                     onClick={() => switchScreen('login')}
-                    className="font-medium text-blue-600 hover:text-blue-700 hover:underline focus-visible:outline-none focus-visible:underline"
+                    className="font-medium text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 hover:underline focus-visible:outline-none focus-visible:underline"
                   >
                     Sign in
                   </button>
@@ -698,30 +716,30 @@ export function AuthPage() {
                 <button
                   type="button"
                   onClick={() => switchScreen('login')}
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 mb-4"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 mb-4"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   <span>Back to sign in</span>
                 </button>
 
                 <div>
-                  <h2 className="font-display text-2xl font-semibold tracking-tight text-slate-900">
+                  <h2 className="font-display text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
                     Reset your password
                   </h2>
-                  <p className="mt-1.5 text-sm text-slate-600">
+                  <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-400">
                     Enter your account email and we will send you a password reset link.
                   </p>
                 </div>
 
                 {resetSubmitted ? (
-                  <div className="mt-6 rounded-lg bg-emerald-50 border border-emerald-200 p-4">
+                  <div className="mt-6 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/70 p-4">
                     <div className="flex items-start gap-2.5">
-                      <CheckCircle2 className="h-4.5 w-4.5 text-emerald-600 shrink-0 mt-0.5" />
+                      <CheckCircle2 className="h-4.5 w-4.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                       <div>
-                        <p className="text-sm font-medium text-emerald-900">
+                        <p className="text-sm font-medium text-emerald-900 dark:text-emerald-200">
                           Password reset email sent
                         </p>
-                        <p className="mt-1 text-xs text-emerald-800 leading-relaxed">
+                        <p className="mt-1 text-xs text-emerald-800 dark:text-emerald-300 leading-relaxed">
                           Check <span className="font-medium">{email}</span> for a password reset
                           link from Firebase Authentication.
                         </p>
@@ -731,7 +749,7 @@ export function AuthPage() {
                       <button
                         type="button"
                         onClick={() => switchScreen('login')}
-                        className="px-3.5 py-2 text-xs font-medium text-white bg-[#0F172A] rounded-lg hover:bg-slate-800 transition-colors"
+                        className="px-3.5 py-2 text-xs font-medium text-white bg-[#0F172A] dark:bg-blue-600 rounded-lg hover:bg-slate-800 dark:hover:bg-blue-500 transition-colors"
                       >
                         Return to Sign In
                       </button>
@@ -742,7 +760,7 @@ export function AuthPage() {
                     <div>
                       <label
                         htmlFor="forgot-email"
-                        className="block text-sm font-medium text-slate-700"
+                        className="block text-sm font-medium text-slate-700 dark:text-slate-200"
                       >
                         Email address
                       </label>
@@ -758,14 +776,14 @@ export function AuthPage() {
                         }}
                         placeholder="you@university.edu"
                         aria-invalid={Boolean(errors.email)}
-                        className={`mt-1.5 block w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-600/20 disabled:bg-slate-50 ${
+                        className={`mt-1.5 block w-full rounded-lg border bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500/25 disabled:bg-slate-50 dark:disabled:bg-slate-800 ${
                           errors.email
-                            ? 'border-red-400 focus:border-red-500'
-                            : 'border-slate-300 focus:border-blue-600'
+                            ? 'border-red-400 dark:border-red-500 focus:border-red-500'
+                            : 'border-slate-300 dark:border-slate-700 focus:border-blue-500'
                         }`}
                       />
                       {errors.email && (
-                        <p className="mt-1.5 flex items-center gap-1.5 text-xs text-red-600">
+                        <p className="mt-1.5 flex items-center gap-1.5 text-xs text-red-600 dark:text-red-400">
                           <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                           <span>{errors.email}</span>
                         </p>
@@ -775,7 +793,7 @@ export function AuthPage() {
                     <button
                       type="submit"
                       disabled={busy}
-                      className="w-full flex items-center justify-center gap-2 rounded-lg bg-[#0F172A] px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 transition-colors disabled:opacity-60"
+                      className="w-full flex items-center justify-center gap-2 rounded-lg bg-[#0F172A] dark:bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 dark:hover:bg-blue-500 transition-colors disabled:opacity-60"
                     >
                       {isSubmitting ? (
                         <>

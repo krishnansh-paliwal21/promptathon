@@ -56,18 +56,18 @@ export function DraftEditorPage({
 
   if (!draft) {
     return (
-      <div className="rounded-xl bg-white border border-slate-200 p-10 text-center max-w-xl mx-auto">
-        <h2 className="font-display text-lg font-semibold text-slate-900">
+      <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-10 text-center max-w-xl mx-auto">
+        <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">
           No draft currently open
         </h2>
-        <p className="mt-2 text-sm text-slate-600 leading-relaxed">
+        <p className="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
           Generate a new email draft from the Compose page or open an existing item from Saved
           Drafts.
         </p>
         <button
           type="button"
           onClick={onBackToCompose}
-          className="mt-5 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700 transition-colors"
+          className="mt-5 inline-flex items-center gap-2 rounded-lg bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition-colors"
         >
           <ArrowLeft className="h-4 w-4" />
           <span>Go to Compose</span>
@@ -136,7 +136,7 @@ export function DraftEditorPage({
         <button
           type="button"
           onClick={onBackToCompose}
-          className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors self-start whitespace-nowrap"
+          className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 transition-colors self-start whitespace-nowrap"
         >
           <ArrowLeft className="h-4 w-4" />
           <span>Back to Compose</span>
@@ -147,12 +147,12 @@ export function DraftEditorPage({
             type="button"
             onClick={handleRegenerateClick}
             disabled={busy}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
           >
             {isRegenerating ? (
-              <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
+              <Loader2 className="h-4 w-4 animate-spin text-blue-600 dark:text-blue-400" />
             ) : (
-              <RefreshCw className="h-4 w-4 text-slate-500" />
+              <RefreshCw className="h-4 w-4 text-slate-500 dark:text-slate-400" />
             )}
             <span>{isRegenerating ? 'Regenerating...' : 'Regenerate'}</span>
           </button>
@@ -161,12 +161,12 @@ export function DraftEditorPage({
             type="button"
             onClick={handleCopy}
             disabled={busy}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
           >
             {copied ? (
-              <Check className="h-4 w-4 text-emerald-600" />
+              <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
             ) : (
-              <Copy className="h-4 w-4 text-slate-500" />
+              <Copy className="h-4 w-4 text-slate-500 dark:text-slate-400" />
             )}
             <span>{copied ? 'Copied' : 'Copy Email'}</span>
           </button>
@@ -175,7 +175,7 @@ export function DraftEditorPage({
             type="button"
             onClick={handleSave}
             disabled={busy}
-            className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 transition-colors whitespace-nowrap shrink-0 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+            className="inline-flex items-center gap-2 rounded-lg bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 px-4 py-2 text-sm font-medium text-white transition-colors whitespace-nowrap shrink-0 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-950"
           >
             {isSaving ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -195,14 +195,14 @@ export function DraftEditorPage({
           role={inlineFeedback.type === 'error' ? 'alert' : 'status'}
           className={`flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm ${
             inlineFeedback.type === 'success'
-              ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
-              : 'bg-red-50/70 border-red-200 text-red-900'
+              ? 'bg-emerald-50/70 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/70 text-emerald-900 dark:text-emerald-200'
+              : 'bg-red-50/70 dark:bg-red-950/50 border-red-200 dark:border-red-800/70 text-red-900 dark:text-red-200'
           }`}
         >
           {inlineFeedback.type === 'success' ? (
-            <CheckCircle2 className="h-4.5 w-4.5 text-emerald-600 shrink-0 mt-0.5" />
+            <CheckCircle2 className="h-4.5 w-4.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
           ) : (
-            <AlertCircle className="h-4.5 w-4.5 text-red-600 shrink-0 mt-0.5" />
+            <AlertCircle className="h-4.5 w-4.5 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
           )}
           <span>{inlineFeedback.text}</span>
         </div>
@@ -210,22 +210,24 @@ export function DraftEditorPage({
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Main Editable Draft Document */}
-        <section className="lg:col-span-8 rounded-xl bg-white border border-slate-200 p-6 sm:p-8 shadow-xs">
+        <section className="lg:col-span-8 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 sm:p-8 shadow-xs">
           {/* Unboxed Metadata Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-5 mb-6 border-b border-slate-100">
-            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
-              <span className="font-medium text-slate-900">To: {draft.recipientRole}</span>
-              <span aria-hidden="true" className="text-slate-300">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-5 mb-6 border-b border-slate-100 dark:border-slate-800">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
+              <span className="font-medium text-slate-900 dark:text-slate-100">
+                To: {draft.recipientRole}
+              </span>
+              <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
                 ·
               </span>
               <span>{draft.tone} tone</span>
-              <span aria-hidden="true" className="text-slate-300">
+              <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
                 ·
               </span>
               <span>Gemini AI Draft</span>
             </div>
 
-            <div className="font-mono text-xs text-slate-500 tabular-nums">
+            <div className="font-mono text-xs text-slate-500 dark:text-slate-400 tabular-nums">
               {draft.isSaved && !hasUnsavedChanges
                 ? `Saved at ${formatTimestamp(draft.updatedAt)}`
                 : hasUnsavedChanges
@@ -238,10 +240,13 @@ export function DraftEditorPage({
             {/* Subject Field */}
             <div>
               <div className="flex items-center justify-between gap-2">
-                <label htmlFor="draft-subject" className="block text-sm font-medium text-slate-800">
+                <label
+                  htmlFor="draft-subject"
+                  className="block text-sm font-medium text-slate-800 dark:text-slate-200"
+                >
                   Subject Line
                 </label>
-                <span className="font-mono text-xs text-slate-400 tabular-nums">
+                <span className="font-mono text-xs text-slate-400 dark:text-slate-500 tabular-nums">
                   {draft.subject.length} / {CLIENT_FIELD_LIMITS.subjectMax}
                 </span>
               </div>
@@ -256,17 +261,20 @@ export function DraftEditorPage({
                   onUpdateDraftFields({ subject: e.target.value });
                 }}
                 placeholder="Enter a clear, specific email subject"
-                className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 placeholder:text-slate-400 transition-colors focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 disabled:bg-slate-50"
+                className="mt-1.5 block w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 transition-colors focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/25 disabled:bg-slate-50 dark:disabled:bg-slate-800"
               />
             </div>
 
             {/* Body Textarea */}
             <div>
               <div className="flex items-center justify-between gap-2">
-                <label htmlFor="draft-body" className="block text-sm font-medium text-slate-800">
+                <label
+                  htmlFor="draft-body"
+                  className="block text-sm font-medium text-slate-800 dark:text-slate-200"
+                >
                   Email Body
                 </label>
-                <span className="font-mono text-xs text-slate-400 tabular-nums">
+                <span className="font-mono text-xs text-slate-400 dark:text-slate-500 tabular-nums">
                   {wordCount} {wordCount === 1 ? 'word' : 'words'}
                 </span>
               </div>
@@ -281,50 +289,63 @@ export function DraftEditorPage({
                   onUpdateDraftFields({ body: e.target.value });
                 }}
                 placeholder="Write or refine your email message here..."
-                className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 leading-relaxed transition-colors focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 disabled:bg-slate-50 resize-y"
+                className="mt-1.5 block w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-4 py-3 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 leading-relaxed transition-colors focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/25 disabled:bg-slate-50 dark:disabled:bg-slate-800 resize-y"
               />
             </div>
           </div>
 
           {/* Safety Footer */}
-          <div className="mt-6 pt-4 border-t border-slate-100 flex items-start gap-2.5 text-xs text-slate-500">
-            <ShieldAlert className="h-4 w-4 text-slate-400 shrink-0 mt-0.5" />
+          <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-start gap-2.5 text-xs text-slate-500 dark:text-slate-400">
+            <ShieldAlert className="h-4 w-4 text-slate-400 dark:text-slate-500 shrink-0 mt-0.5" />
             <p className="leading-relaxed">
               Replace any bracketed placeholders such as{' '}
-              <code className="font-mono text-slate-700">[Last Name]</code> or{' '}
-              <code className="font-mono text-slate-700">[Course Code]</code> before copying into
-              your university mail client. This assistant never sends emails automatically.
+              <code className="font-mono text-slate-700 dark:text-slate-200">[Last Name]</code> or{' '}
+              <code className="font-mono text-slate-700 dark:text-slate-200">[Course Code]</code>{' '}
+              before copying into your university mail client. This assistant never sends emails
+              automatically.
             </p>
           </div>
         </section>
 
         {/* Right Context Sidebar */}
         <aside className="lg:col-span-4 space-y-6">
-          <div className="rounded-xl bg-white border border-slate-200 p-6">
-            <h3 className="font-display text-sm font-semibold text-slate-900">Draft Brief</h3>
-            <p className="mt-1 text-xs text-slate-500">
+          <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6">
+            <h3 className="font-display text-sm font-semibold text-slate-900 dark:text-slate-100">
+              Draft Brief
+            </h3>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
               Original parameters used for this email draft.
             </p>
 
             <dl className="mt-5 space-y-4 text-sm">
-              <div className="pb-3.5 border-b border-slate-100">
-                <dt className="text-xs text-slate-500">Recipient Role</dt>
-                <dd className="mt-0.5 font-medium text-slate-900">{draft.recipientRole}</dd>
+              <div className="pb-3.5 border-b border-slate-100 dark:border-slate-800">
+                <dt className="text-xs text-slate-500 dark:text-slate-400">Recipient Role</dt>
+                <dd className="mt-0.5 font-medium text-slate-900 dark:text-slate-100">
+                  {draft.recipientRole}
+                </dd>
               </div>
-              <div className="pb-3.5 border-b border-slate-100">
-                <dt className="text-xs text-slate-500">Selected Tone</dt>
-                <dd className="mt-0.5 font-medium text-slate-900">{draft.tone}</dd>
+              <div className="pb-3.5 border-b border-slate-100 dark:border-slate-800">
+                <dt className="text-xs text-slate-500 dark:text-slate-400">Selected Tone</dt>
+                <dd className="mt-0.5 font-medium text-slate-900 dark:text-slate-100">
+                  {draft.tone}
+                </dd>
               </div>
-              <div className={draft.keyPoints.trim() ? 'pb-3.5 border-b border-slate-100' : ''}>
-                <dt className="text-xs text-slate-500">Purpose</dt>
-                <dd className="mt-1 text-xs text-slate-700 leading-relaxed whitespace-pre-line">
+              <div
+                className={
+                  draft.keyPoints.trim()
+                    ? 'pb-3.5 border-b border-slate-100 dark:border-slate-800'
+                    : ''
+                }
+              >
+                <dt className="text-xs text-slate-500 dark:text-slate-400">Purpose</dt>
+                <dd className="mt-1 text-xs text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-line">
                   {draft.purpose || 'Not specified'}
                 </dd>
               </div>
               {draft.keyPoints.trim() && (
                 <div>
-                  <dt className="text-xs text-slate-500">Key Points</dt>
-                  <dd className="mt-1 text-xs text-slate-700 leading-relaxed whitespace-pre-line">
+                  <dt className="text-xs text-slate-500 dark:text-slate-400">Key Points</dt>
+                  <dd className="mt-1 text-xs text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-line">
                     {draft.keyPoints}
                   </dd>
                 </div>
@@ -332,12 +353,15 @@ export function DraftEditorPage({
             </dl>
           </div>
 
-          <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-5 text-xs text-slate-600 leading-relaxed">
-            <p className="font-semibold text-slate-800">Private Firestore storage</p>
+          <div className="rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 p-5 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+            <p className="font-semibold text-slate-800 dark:text-slate-200">
+              Private Firestore storage
+            </p>
             <p className="mt-1">
-              Clicking <strong className="font-medium text-slate-800">Save Draft</strong> stores
-              your draft privately under your account in Cloud Firestore so you can access it across
-              sessions.
+              Clicking{' '}
+              <strong className="font-medium text-slate-800 dark:text-slate-200">Save Draft</strong>{' '}
+              stores your draft privately under your account in Cloud Firestore so you can access it
+              across sessions.
             </p>
           </div>
         </aside>

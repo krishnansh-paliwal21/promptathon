@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { onAuthStateChanged, sendEmailVerification, signOut } from 'firebase/auth';
 import { Loader2, Mail } from 'lucide-react';
 import { auth } from './firebase';
+import { useTheme } from './hooks/useTheme';
 import {
   AppPage,
   CLIENT_FIELD_LIMITS,
@@ -40,6 +41,7 @@ const DEFAULT_COMPOSE_INPUT: ComposeInput = {
 };
 
 export default function App() {
+  const { theme, toggleTheme } = useTheme();
   const [authReady, setAuthReady] = useState(false);
   const [session, setSession] = useState<UserSession | null>(null);
   const [activePage, setActivePage] = useState<AppPage>('compose');
@@ -436,17 +438,17 @@ export default function App() {
 
   if (!authReady) {
     return (
-      <div className="min-h-screen bg-[#F8FAFC] flex flex-col items-center justify-center p-6">
-        <div className="flex items-center gap-3 text-slate-900">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#0F172A] text-white">
+      <div className="min-h-screen bg-[#F8FAFC] dark:bg-slate-950 flex flex-col items-center justify-center p-6">
+        <div className="flex items-center gap-3 text-slate-900 dark:text-slate-100">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#0F172A] dark:bg-blue-600 text-white">
             <Mail className="h-4.5 w-4.5" />
           </div>
           <span className="font-display text-base font-semibold tracking-tight">
             Smart Email Writing Assistant
           </span>
         </div>
-        <div className="mt-5 flex items-center gap-2 text-sm text-slate-500">
-          <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
+        <div className="mt-5 flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+          <Loader2 className="h-4 w-4 animate-spin text-blue-600 dark:text-blue-400" />
           <span>Restoring your session...</span>
         </div>
       </div>
@@ -456,7 +458,7 @@ export default function App() {
   if (!session) {
     return (
       <>
-        <AuthPage />
+        <AuthPage theme={theme} onToggleTheme={toggleTheme} />
         <ToastStack toasts={toasts} onDismiss={dismissToast} />
       </>
     );
@@ -469,6 +471,8 @@ export default function App() {
         onNavigate={setActivePage}
         draftCount={drafts.length}
         session={session}
+        theme={theme}
+        onToggleTheme={toggleTheme}
         onLogout={handleLogout}
         onResendVerification={handleResendVerification}
         onRefreshVerification={handleRefreshVerification}

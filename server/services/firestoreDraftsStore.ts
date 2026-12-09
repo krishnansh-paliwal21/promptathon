@@ -1,10 +1,10 @@
 import crypto from 'crypto';
-import {
+import type {
   EmailTone,
   RecipientRole,
   ValidatedDraftWriteInput,
-} from '../config/validation';
-import { AuthenticatedUser, loadFirebaseAppletConfig } from '../middleware/authMiddleware';
+} from '../config/validation.ts';
+import { type AuthenticatedUser, loadFirebaseAppletConfig } from '../middleware/authMiddleware.ts';
 
 export interface DraftRecord {
   id: string;

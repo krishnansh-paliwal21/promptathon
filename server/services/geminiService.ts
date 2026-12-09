@@ -1,5 +1,5 @@
 import { GoogleGenAI, Type } from '@google/genai';
-import { ValidatedGenerateEmailInput, FIELD_LIMITS } from '../config/validation';
+import { type ValidatedGenerateEmailInput, FIELD_LIMITS } from '../config/validation.ts';
 
 export interface GeneratedDraft {
   subject: string;

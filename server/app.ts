@@ -5,23 +5,23 @@ import {
   isValidDocumentId,
   validateDraftWriteInput,
   validateGenerateEmailInput,
-} from './config/validation';
+} from './config/validation.ts';
 import {
   createAuthMiddleware,
   requireVerifiedEmail,
   type TokenVerifierFn,
   verifyFirebaseIdToken,
-} from './middleware/authMiddleware';
+} from './middleware/authMiddleware.ts';
 import {
   DraftStoreError,
   type DraftsStore,
   FirestoreRestDraftsStore,
-} from './services/firestoreDraftsStore';
+} from './services/firestoreDraftsStore.ts';
 import {
   type EmailGeneratorFn,
   GeminiServiceError,
   generateEmailWithGemini,
-} from './services/geminiService';
+} from './services/geminiService.ts';
 
 export interface CreateAppOptions {
   emailGenerator?: EmailGeneratorFn;
